@@ -1,5 +1,5 @@
 # SSH Key Login from Windows 11 to Linux
-Version 0 | Created: 2026-12-10 | Updated: 2026-12-10 06:03 UTC
+Version 1 | Created: 2026-12-10 | Updated: 2026-12-10 12:26 UTC
 
 ## 1. Purpose
 
@@ -99,4 +99,5 @@ ssh -o BatchMode=yes myserver "echo ok"
 - **Bitwarden SSH agent**: Bitwarden 이 vault 에 저장한 SSH key 를 ssh client 에 제공하는 agent.
 - **ed25519**: Curve25519 기반 EdDSA 서명 알고리즘. SSH key 종류의 하나.
 - **passphrase**: 개인키 파일을 암호화하는 문자열. 설정하면 개인키를 쓸 때마다 입력하거나 ssh-agent 에 load 해 둔다.
+- **SSH**: Secure Shell. Network 로 원격 server 에 암호화된 연결로 login 하고 명령을 실행하는 protocol (IETF RFC 4251).
 - **ssh-agent**: 개인키를 memory 에 load 해 두고 ssh client 에 서명을 제공하는 Windows service.
