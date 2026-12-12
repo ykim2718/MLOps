@@ -1,5 +1,5 @@
 # MLOps Prefect Stack: Worker
-Rev. 2 | Created: 2026-10-10 | Updated: 2026-10-14 11:15 CDT
+Rev. 3 | Created: 2026-10-10 | Updated: 2026-12-12 04:17 CST
 
 - [1. Purpose](#1-purpose)
 - [2. Role](#2-role)
@@ -70,11 +70,11 @@ worker 는 **`docker` work pool** 을 polling 해 job 마다 `pipeline_flow` 컨
   build 하는 machine 의 `PrefectWorker/` 에서 `push_worker_image.sh` 를 1회 실행합니다. Dockerfile 을 바꿀 때마다 다시 실행합니다 (코드는 [Appendix E](#appendix-e-push_worker_imagesh)).
 
   ```bash
-  ./push_worker_image.sh                              # registry = IMAGE_REGISTRY of ../docker-compose.env
+  ./push_worker_image.sh                              # registry = IMAGE_REGISTRY of ../docker-compose.env_example
   ./push_worker_image.sh --registry localhost:12357   # on the registry machine itself
   ```
 
-  - `--registry <host:port>` — image 를 올릴 registry 입니다. 생략하면 `../docker-compose.env` (없으면 `_example`) 의 `IMAGE_REGISTRY` 를 쓰고, 값이 비었거나 자리표시자면 build 전에 멈춥니다.
+  - `--registry <host:port>` — image 를 올릴 registry 입니다. 생략하면 `../docker-compose.env_example` 의 `IMAGE_REGISTRY` 를 쓰고, 값이 비었거나 자리표시자면 build 전에 멈춥니다.
   - `--platform <list>` — build 할 CPU architecture 입니다. 기본값 `linux/amd64,linux/arm64` 는 두 architecture 의 이미지를 한 tag 로 묶고, worker machine 은 pull 할 때 자기 architecture 의 것을 받습니다.
   - `--tag <tag>` — image tag 입니다 (기본 `latest`). Worker compose 는 `latest` 를 받습니다.
 
@@ -112,14 +112,14 @@ worker 는 **`docker` work pool** 을 polling 해 job 마다 `pipeline_flow` 컨
   #   docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile.worker \
   #       -t <IMAGE_REGISTRY>/prefect-worker:latest --push .
   # Start:         ./run_worker.sh --work-pool high_performance   (pulls the image from IMAGE_REGISTRY)
-  # __version__ = "0.0.18"
+  # __version__ = "0.0.19"
   name: prefect-worker   # compose project name baked in (replaces -p); run_worker.sh relies on it
   services:
     prefect_worker:
       # multi-arch image from the registry (prefect + prefect-docker); the pool is chosen at start, not baked in
       image: ${IMAGE_REGISTRY:?run_worker.sh sets IMAGE_REGISTRY}/prefect-worker:latest
       env_file:
-        # PREFECT_API_URL: ../docker-compose.env (required; run_worker.sh rejects a missing file or a placeholder value)
+        # PREFECT_API_URL: ../docker-compose.env_example (required; run_worker.sh rejects a missing file or a placeholder value)
         - ${WORKER_ENV_FILE:?run_worker.sh sets WORKER_ENV_FILE}
       # --name <hostname>@<LAN IP> (set by run_worker.sh) tells the server which machine this worker runs on;
       # WORK_QUEUE_OPTION (run_worker.sh) is "--work-queue <queue>": --work-queue, else 'default'
@@ -139,8 +139,8 @@ worker 는 **`docker` work pool** 을 polling 해 job 마다 `pipeline_flow` 컨
   ```
 
   - `volumes: /var/run/docker.sock` — worker 가 호스트 도커로 `pipeline_flow` 컨테이너를 띄우는 통로입니다. Windows 도 같은 줄로 됩니다 — Docker Desktop 이 Linux 컨테이너용으로 이 경로에 도커 소켓을 노출하기 때문입니다 (호스트의 named pipe `\\.\pipe\docker_engine` 을 컨테이너 안 `/var/run/docker.sock` 로 연결).
-  - `image` — worker image 를 `<IMAGE_REGISTRY>/prefect-worker:latest` 로 registry 에서 받습니다 ([§3](#3-image)). `IMAGE_REGISTRY` 는 `run_worker.sh` 가 `docker-compose.env` 에서 읽어 export 하며, 값이 없으면 compose 가 기동 전에 멈춥니다.
-  - `command` — `prefect worker start` 만 합니다. prefect·prefect-docker 는 **이미지에 구워져** 있고 `PREFECT_API_URL` 은 env_file 이 주므로, 부팅 때 설치·export 가 없습니다 (`bash -c` 도 불필요). `--type docker` 로 docker worker 임을 고정하고, `--no-create-pool-if-not-found` 로 **없는 pool 을 자동 생성하지 않습니다** (오타 이름이 들어와도 process pool 이 몰래 생기지 않고 오류로 멈춤; pool 은 server 가 이미 등록, [prefect-server-ko.md §3](../PrefectServer/prefect-server-ko.md#3-work-pool-registration)). `IMAGE_REGISTRY`·`WORKER_ENV_FILE`·`WORK_POOL`·`WORKER_LIMIT`·`WORK_QUEUE_OPTION` 은 `docker compose up` 시 셸에서 읽는 변수입니다. `WORKER_ENV_FILE` 은 `../docker-compose.env` 이고, container 는 그 파일에서 `PREFECT_API_URL` 을 받습니다. `WORK_QUEUE_OPTION` 은 언제나 `--work-queue <queue>` 이며, `run_worker.sh` 에 `--work-queue` 가 없으면 `default` 가 들어갑니다.
+  - `image` — worker image 를 `<IMAGE_REGISTRY>/prefect-worker:latest` 로 registry 에서 받습니다 ([§3](#3-image)). `IMAGE_REGISTRY` 는 `run_worker.sh` 가 `docker-compose.env_example` 에서 읽어 export 하며, 값이 없으면 compose 가 기동 전에 멈춥니다.
+  - `command` — `prefect worker start` 만 합니다. prefect·prefect-docker 는 **이미지에 구워져** 있고 `PREFECT_API_URL` 은 env_file 이 주므로, 부팅 때 설치·export 가 없습니다 (`bash -c` 도 불필요). `--type docker` 로 docker worker 임을 고정하고, `--no-create-pool-if-not-found` 로 **없는 pool 을 자동 생성하지 않습니다** (오타 이름이 들어와도 process pool 이 몰래 생기지 않고 오류로 멈춤; pool 은 server 가 이미 등록, [prefect-server-ko.md §3](../PrefectServer/prefect-server-ko.md#3-work-pool-registration)). `IMAGE_REGISTRY`·`WORKER_ENV_FILE`·`WORK_POOL`·`WORKER_LIMIT`·`WORK_QUEUE_OPTION` 은 `docker compose up` 시 셸에서 읽는 변수입니다. `WORKER_ENV_FILE` 은 `../docker-compose.env_example` 이고, container 는 그 파일에서 `PREFECT_API_URL` 을 받습니다. `WORK_QUEUE_OPTION` 은 언제나 `--work-queue <queue>` 이며, `run_worker.sh` 에 `--work-queue` 가 없으면 `default` 가 들어갑니다.
   - `--limit` 은 이 worker 의 concurrency limit, 곧 **동시에 띄우는 컨테이너 수의 상한** 입니다. Prefect API 는 이 값을 저장하지 않으므로 `run_worker.sh` 가 Prefect Variable `worker_limits` 에 기록합니다 ([§5.1](#51-pipeline)). Pool · queue · worker 의 세 한도는 [prefect-work-queue-ko.md §4.3](../prefect-work-queue-ko.md#43-concurrency-limit) 에 있습니다.
 
   #### Execution Command
@@ -168,7 +168,7 @@ Worker compose 파일은 pool 이름과 한도, worker image 의 registry 를 `d
 `run_worker.sh` 는 아래 차례로 worker container 를 띄웁니다.
 
 1. 옵션 읽기 — `--work-pool`, `--worker-limit`, `--worker-ip`, `--work-queue`.
-2. Env 파일 읽기 — `../docker-compose.env` 가 없으면 복사 방법을 출력하고 멈춥니다. `_example` 은 자리표시자만 담으므로 읽지 않습니다. 이 파일에서 `IMAGE_REGISTRY` 와 `PREFECT_API_URL` 을 한 줄씩 읽고, 값이 비었거나 `<` 가 든 자리표시자면 멈춥니다.
+2. Env 파일 읽기 — `../docker-compose.env_example` 이 없으면 복사 방법을 출력하고 멈춥니다. `docker-compose.env` 는 placeholder 만 담으므로 읽지 않습니다. 이 파일에서 `IMAGE_REGISTRY` 와 `PREFECT_API_URL` 을 한 줄씩 읽고, 값이 비었거나 `<` 가 든 자리표시자면 멈춥니다.
 3. 도구 확인 — `jq`, `curl`, host 의 `prefect` CLI 가 없으면 설치 방법을 출력하고 멈춥니다.
 4. Network 준비 — docker network `mlops` 가 없으면 만듭니다.
 5. Pool 검증 — `prefect work-pool ls --output json` 으로 server 의 docker type pool 목록을 읽어 `--work-pool` 과 대조합니다. 목록에 없으면 번호를 붙여 보여 주고 하나를 고르게 합니다.
@@ -201,13 +201,13 @@ Table 1. Names by queue option
 - `jq` — `prefect work-pool ls --output json` 의 출력과 `worker_limits` 의 JSON 을 읽습니다.
 - `curl` — Prefect Variable `worker_limits` 를 REST 로 읽고 씁니다.
 - `docker compose` — 같은 folder 의 `docker-compose.worker.yml` 을 띄웁니다.
-- `../docker-compose.env` — script 가 읽는 `IMAGE_REGISTRY` (registry 의 `<host>:<port>`) 와, worker container 와 `worker_limits` 기록이 쓰는 `PREFECT_API_URL` 을 담습니다. `../docker-compose.env_example` 을 복사해 실제 값을 채워 두며, 이 파일이 없으면 script 가 멈춥니다.
+- `../docker-compose.env_example` — script 가 읽는 `IMAGE_REGISTRY` (registry 의 `<host>:<port>`) 와, worker container 와 `worker_limits` 기록이 쓰는 `PREFECT_API_URL` 을 담습니다. `../docker-compose.env` 를 복사해 실제 값을 채워 두며, 이 파일이 없으면 script 가 멈춥니다.
 - Registry 의 `prefect-worker:latest` — worker image 를 `IMAGE_REGISTRY` 에 미리 push 해 둡니다 ([§3](#3-image)). HTTP registry 면 이 machine 의 docker daemon 에 `insecure-registries` 도 있어야 pull 이 됩니다.
 - Server 에 등록된 docker type work pool 과, 그 pool 의 work queue (`--work-queue`, 없으면 `default`) 입니다.
 
 ## 6. Scaling
 
-  **처리량·확장** — `--limit` 을 키우거나, **다른 머신에서 worker 를 더 띄워 같은 pool 에 붙입니다** (그 머신은 `docker-compose.env` 의 `PREFECT_API_URL`=`http://<server IP>:4200/api`, `docker-compose.worker.yml` 의 `networks:` 블록 제거). 여러 worker 는 같은 prefect server 에 있는 pool 의 큐를 나눠 가집니다.
+  **처리량·확장** — `--limit` 을 키우거나, **다른 머신에서 worker 를 더 띄워 같은 pool 에 붙입니다** (그 머신은 `docker-compose.env_example` 의 `PREFECT_API_URL`=`http://<server IP>:4200/api`, `docker-compose.worker.yml` 의 `networks:` 블록 제거). 여러 worker 는 같은 prefect server 에 있는 pool 의 큐를 나눠 가집니다.
 
   **한도 맞추기** — Worker 를 더하거나 `--worker-limit` 을 바꾸면, 그 pool 의 concurrency limit 을 모든 worker 의 `--limit` 합 이상으로 다시 맞춥니다. Queue 에는 한도를 두지 않아, queue 의 상한이 그 queue 를 polling 하는 worker 의 `--limit` 합으로 정해지게 합니다 ([prefect-work-queue-ko.md §5.2](../prefect-work-queue-ko.md#52-setting-the-concurrency-limits)).
 
@@ -325,10 +325,10 @@ printf '%s\n' 'export PATH="$HOME/.local/bin:$PATH"' 'export PREFECT_API_URL=htt
 pipx install prefect
 ```
 
-5. 이미 worker 가 도는 machine 에서 실제 값이 든 `docker-compose.env` 와 `PrefectWorker/` 의 두 파일을 같은 folder 구조로 가져옵니다.
+5. 이미 worker 가 도는 machine 에서 실제 값이 든 `docker-compose.env_example` 과 `PrefectWorker/` 의 두 파일을 같은 folder 구조로 가져옵니다.
 
 ```bash
-mkdir -p ~/Prefect/PrefectWorker && scp <USER>@<WORKER_IP>:Prefect/docker-compose.env ~/Prefect/ && scp <USER>@<WORKER_IP>:Prefect/PrefectWorker/{run_worker.sh,docker-compose.worker.yml} ~/Prefect/PrefectWorker/
+mkdir -p ~/Prefect/PrefectWorker && scp <USER>@<WORKER_IP>:Prefect/docker-compose.env_example ~/Prefect/ && scp <USER>@<WORKER_IP>:Prefect/PrefectWorker/{run_worker.sh,docker-compose.worker.yml} ~/Prefect/PrefectWorker/
 ```
 
 6. Worker 를 띄웁니다. `default` queue 를 polling 하고, 한도는 `worker_limits` 에 기록됩니다.
@@ -347,7 +347,7 @@ cd ~/Prefect/PrefectWorker && chmod +x run_worker.sh && ./run_worker.sh --work-p
 ```bash
 #!/usr/bin/env bash
 # run_worker.sh — start the Prefect worker compose stack on a worker machine.
-# __version__ = "0.0.30"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.31"  # Semantic Versioning:  Version = Major.Minor.Patch
 #
 # Brings up prefect_worker, which polls the given work pool. WORK_POOL/WORKER_LIMIT are read from
 # this shell at "docker compose up" (compose interpolation), so they are exported below.
@@ -370,7 +370,7 @@ cd ~/Prefect/PrefectWorker && chmod +x run_worker.sh && ./run_worker.sh --work-p
 # Any other queue's worker is named '<hostname>-<queue>@<LAN IP>' and runs as its own compose project
 # (prefect-worker-<queue>), so it starts and stops beside the 'default' worker.
 #
-# The worker image is pulled from IMAGE_REGISTRY (read from ../docker-compose.env, which must exist), so a new
+# The worker image is pulled from IMAGE_REGISTRY (read from ../docker-compose.env_example, which must exist), so a new
 # machine needs no local build; re-running this script pulls the latest pushed image.
 #
 # After the worker is up, its --worker-limit is recorded in the server Variable worker_limits as
@@ -395,12 +395,12 @@ while [ $# -gt 0 ]; do
 done
 
 COMPOSE="docker-compose.worker.yml"
-ENV_FILE="../docker-compose.env"   # shared address source; the committed _example (placeholders) is never read
+ENV_FILE="../docker-compose.env_example"   # shared address source (real values, git-ignored)
 
-# The real env file is required; the _example holds placeholders only.
+# The real env file is required; the committed docker-compose.env holds placeholders only.
 if [ ! -f "$ENV_FILE" ]; then
     echo "env file not found: $ENV_FILE" >&2
-    echo "Copy ../docker-compose.env_example to ../docker-compose.env and set the real values there." >&2
+    echo "Copy ../docker-compose.env to ../docker-compose.env_example and set the real values there." >&2
     exit 1
 fi
 
@@ -418,7 +418,7 @@ fi
 CONTAINER_API_URL="$(sed -n 's/^PREFECT_API_URL=//p' "$ENV_FILE" | tail -n 1 | tr -d '\r')"
 if [ -z "$CONTAINER_API_URL" ] || [[ "$CONTAINER_API_URL" == *"<"* ]]; then
     echo "PREFECT_API_URL missing or still a placeholder in $ENV_FILE (got '$CONTAINER_API_URL')." >&2
-    echo "Copy ../docker-compose.env_example to ../docker-compose.env and set the server address there." >&2
+    echo "Copy ../docker-compose.env to ../docker-compose.env_example and set the server address there." >&2
     exit 1
 fi
 WORKER_ENV_FILE="$ENV_FILE"   # compose env_file; relative to this folder, which is also the compose file's folder
@@ -582,14 +582,14 @@ build 하는 machine 에서 worker image 를 여러 CPU architecture 로 build �
 ```bash
 #!/usr/bin/env bash
 # push_worker_image.sh — build the Prefect worker image for several CPU architectures and push it to the registry.
-# __version__ = "0.0.1"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.2"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Author: yRocket
 #
 # Builds Dockerfile.worker as one multi-arch image <registry>/prefect-worker:<tag> and pushes it, so every worker
 # machine (amd64 PC, arm64 Mac) pulls its own variant through run_worker.sh. The registry defaults to IMAGE_REGISTRY
-# of ../docker-compose.env (else the _example), the same value run_worker.sh pulls from.
+# of ../docker-compose.env_example, the same value run_worker.sh pulls from.
 #
-#   ./push_worker_image.sh                                  # registry = IMAGE_REGISTRY of ../docker-compose.env
+#   ./push_worker_image.sh                                  # registry = IMAGE_REGISTRY of ../docker-compose.env_example
 #   ./push_worker_image.sh --registry localhost:12357       # on the registry machine itself
 #   ./push_worker_image.sh --platform linux/arm64           # one architecture only
 #
@@ -622,12 +622,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-cd "$(dirname "$0")"   # Dockerfile.worker and ../docker-compose.env are relative to this folder
+cd "$(dirname "$0")"   # Dockerfile.worker and ../docker-compose.env_example are relative to this folder
 [ -f Dockerfile.worker ] || { echo "Dockerfile.worker not found in $(pwd)." >&2; exit 1; }
 
 if [ -z "$REGISTRY" ]; then
-    ENV_FILE="../docker-compose.env"
-    [ -f "$ENV_FILE" ] || ENV_FILE="../docker-compose.env_example"
+    ENV_FILE="../docker-compose.env_example"
     [ -f "$ENV_FILE" ] || { echo "env file not found: $ENV_FILE" >&2; exit 1; }
     REGISTRY="$(sed -n 's/^IMAGE_REGISTRY=//p' "$ENV_FILE" | tail -n 1 | tr -d '\r')"
     REGISTRY_SOURCE="IMAGE_REGISTRY in $ENV_FILE"
@@ -636,7 +635,7 @@ else
 fi
 if [ -z "$REGISTRY" ] || [[ "$REGISTRY" == *"<"* ]] || [[ "$REGISTRY" == */* ]]; then
     echo "Registry missing, a placeholder or not <host>:<port> (got '$REGISTRY' from $REGISTRY_SOURCE)." >&2
-    echo "Set IMAGE_REGISTRY in ../docker-compose.env or pass --registry <host:port>." >&2
+    echo "Set IMAGE_REGISTRY in ../docker-compose.env_example or pass --registry <host:port>." >&2
     exit 1
 fi
 if [ -z "$PLATFORM" ] || [ -z "$TAG" ]; then

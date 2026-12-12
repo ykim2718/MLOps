@@ -1,5 +1,5 @@
 # MLOps Prefect Stack: Server
-Rev. 4 | Created: 2026-10-10 | Updated: 2026-10-14 11:35 CDT
+Rev. 5 | Created: 2026-10-10 | Updated: 2026-12-12 04:17 CST
 
 - [1. Purpose](#1-purpose)
 - [2. Server Setup](#2-server-setup)
@@ -171,16 +171,16 @@ Rev. 4 | Created: 2026-10-10 | Updated: 2026-10-14 11:35 CDT
 
   > **`properties` vs `job_configuration`** — `variables.properties` 는 **변수 선언** (타입 + `default`) 이고, `job_configuration` 은 그 변수를 `{{ }}` 로 받아 **실제 도커 job 설정에 끼워 넣는 틀** 입니다. 같은 키가 양쪽에 보이는 건 '선언 ↔ 사용' 한 쌍이기 때문이고, 값 우선순위는 **deployment 의 `job_variables` override > 템플릿 `default`** 입니다 (override 가 없으면 `default` 가 `{{ }}` 자리에 들어갑니다).
 
-  - `image` — flow 컨테이너로 쓸 flow image ([prefect-flow-ko.md §3](../PrefectFlow/prefect-flow-ko.md#3-image)). 태그 (`pipeline-flow:latest`) 가 곧 **런타임 버전** (라이브러리 + orchestrator) 입니다. `register_pool.sh` 는 등록할 때 이 기본값 앞에 `docker-compose.env` 의 `IMAGE_REGISTRY` 를 붙여, worker 가 flow image 를 registry 에서 받게 합니다.
+  - `image` — flow 컨테이너로 쓸 flow image ([prefect-flow-ko.md §3](../PrefectFlow/prefect-flow-ko.md#3-image)). 태그 (`pipeline-flow:latest`) 가 곧 **런타임 버전** (라이브러리 + orchestrator) 입니다. `register_pool.sh` 는 등록할 때 이 기본값 앞에 `docker-compose.env_example` 의 `IMAGE_REGISTRY` 를 붙여, worker 가 flow image 를 registry 에서 받게 합니다.
   - `image_pull_policy` — flow image 를 언제 pull 할지입니다. Worker 는 flow image 를 registry 에서 받고, 같은 `latest` tag 를 다시 push 해 갱신하므로 `Always` 로 둡니다. `IfNotPresent` 면 worker machine 이 처음 받은 image 를 계속 써서 새로 push 한 image 가 반영되지 않습니다. 네 값 (`IfNotPresent` · `Always` · `IfPossible` · `Never`) 의 뜻은 [prefect-registry-ko.md](../prefect-registry-ko.md) 를 따릅니다.
-  - `env` — flow 컨테이너가 server·Secret 을 찾는 `PREFECT_API_URL` 을 줍니다. 이 값은 템플릿에 **하드코딩하지 않습니다** — `register_pool.sh` 가 등록 시 실행 호스트의 `docker-compose.env` 에 있는 `PREFECT_API_URL` 로 `env.default` 를 덮어씁니다. 위 JSON 의 `http://prefect_server:4200/api` 는 register_pool.sh 없이 등록할 때만 쓰이는 fallback 이고, 실제 주소는 `docker-compose.env` 한 곳에서 관리합니다.
+  - `env` — flow 컨테이너가 server·Secret 을 찾는 `PREFECT_API_URL` 을 줍니다. 이 값은 템플릿에 **하드코딩하지 않습니다** — `register_pool.sh` 가 등록 시 실행 호스트의 `docker-compose.env_example` 에 있는 `PREFECT_API_URL` 로 `env.default` 를 덮어씁니다. 위 JSON 의 `http://prefect_server:4200/api` 는 register_pool.sh 없이 등록할 때만 쓰이는 fallback 이고, 실제 주소는 `docker-compose.env_example` 한 곳에서 관리합니다.
   - `mem_limit` — flow 컨테이너 메모리 상한입니다. 등급별 pool 의 핵심 차이값입니다 (high 크게·low 작게). `16g` 의 `g` 는 기가바이트 (GiB) 를 뜻합니다.
   - `volumes` — flow 컨테이너에 mount 할 `<host path>:<container path>` 목록입니다. 기본값은 비어 있고, 필요한 deployment 가 `job_variables` 로 채웁니다.
   - `container_create_kwargs` — docker 가 flow 컨테이너를 만들 때 넘기는 추가 인자 (예: `extra_hosts`) 입니다. 기본값은 비어 있고, 필요한 deployment 가 `job_variables` 로 채웁니다.
 
   `networks` 는 flow 컨테이너가 붙을 네트워크로, `mlops` 면 `minio`·`prefect_server` 를 서비스명으로 찾습니다. `auto_remove: true` 면 run 이 끝날 때 컨테이너가 자동으로 삭제됩니다.
 
-  > **`PREFECT_API_URL` 은 `docker-compose.env` 한 곳에서** — flow 컨테이너의 이 값은 register_pool.sh 가 실행 호스트의 `docker-compose.env` 에서 읽어 template 에 주입하므로, 주소를 template JSON 이나 여러 곳에 직접 넣지 않습니다. flow 컨테이너가 **server 와 같은 호스트**면 서비스명 `http://prefect_server:4200/api`, worker 가 **다른 호스트**면 서버 LAN IP (`http://<server IP>:4200/api`) 를 `docker-compose.env` 에 두고 register_pool.sh 를 (재)실행하면 됩니다. 서비스명은 server 와 같은 호스트에서만 풀리므로, 여러 호스트에 worker 가 걸치면 LAN IP 로 둡니다.
+  > **`PREFECT_API_URL` 은 `docker-compose.env_example` 한 곳에서** — flow 컨테이너의 이 값은 register_pool.sh 가 실행 호스트의 `docker-compose.env_example` 에서 읽어 template 에 주입하므로, 주소를 template JSON 이나 여러 곳에 직접 넣지 않습니다. flow 컨테이너가 **server 와 같은 호스트**면 서비스명 `http://prefect_server:4200/api`, worker 가 **다른 호스트**면 서버 LAN IP (`http://<server IP>:4200/api`) 를 `docker-compose.env_example` 에 두고 register_pool.sh 를 (재)실행하면 됩니다. 서비스명은 server 와 같은 호스트에서만 풀리므로, 여러 호스트에 worker 가 걸치면 LAN IP 로 둡니다.
 
   > base job template 필드는 Prefect 버전마다 다를 수 있으니, `prefect work-pool get-default-base-job-template --type docker` 로 최신 템플릿을 받아 `image`·`env`·`networks` 의 `default` 만 채우길 권장합니다.
 
@@ -228,7 +228,7 @@ Rev. 4 | Created: 2026-10-10 | Updated: 2026-10-14 11:35 CDT
 
 ## 4. Service Address Variables
 
-  backing service 주소 (MinIO·PostgreSQL·MLflow endpoint, 비밀 아님) 는 서버의 **Prefect Variable** 한 곳에 둡니다. flow 코드와 host 툴 (`catalog.py`) 이 모두 **서버에서** 읽으므로 (`Variable.get(...)`), docker-compose.env 를 컨테이너 밖에서 볼 필요가 없습니다. server 기동 후 `register_variables.sh` 로 한 번 등록합니다 (server 호스트에서 `docker compose exec prefect_server` — Work Pool Registration 과 같은 서버 부트스트랩 단계).
+  backing service 주소 (MinIO·PostgreSQL·MLflow endpoint, 비밀 아님) 는 서버의 **Prefect Variable** 한 곳에 둡니다. flow 코드와 host 툴 (`catalog.py`) 이 모두 **서버에서** 읽으므로 (`Variable.get(...)`), docker-compose.env_example 를 컨테이너 밖에서 볼 필요가 없습니다. server 기동 후 `register_variables.sh` 로 한 번 등록합니다 (server 호스트에서 `docker compose exec prefect_server` — Work Pool Registration 과 같은 서버 부트스트랩 단계).
 
   ```bash
   ./register_variables.sh --minio http://<MINIO_IP>:9000 --postgresql <POSTGRESQL_IP>:5432 \
@@ -305,15 +305,15 @@ server 에 work pool 을 등록 (또는 갱신) 하는 스크립트입니다 ([�
 
 `--overwrite` 가 **템플릿 동기** 를 맡습니다 — pool 이 이미 있으면 오류 없이 그 pool 의 **base job template 을 현재 파일** (`docker-pool-template-high.json`·`docker-pool-template-low.json`) **내용으로 갱신** 합니다 (idempotent). 그래서 템플릿을 고친 뒤 다시 실행하면 server 쪽 설정이 로컬 파일과 같아집니다 (`--overwrite` 가 없으면 이미 있는 pool 에 대해 등록이 실패).
 
-등록은 **server API 호출** 로 합니다 — host 의 prefect CLI 가 `docker-compose.env` 의 `PREFECT_API_URL` 로 server 에 접속하므로, server 컨테이너가 없는 호스트에서도 API 만 닿으면 실행됩니다 (host 에 prefect CLI + jq 필요).
+등록은 **server API 호출** 로 합니다 — host 의 prefect CLI 가 `docker-compose.env_example` 의 `PREFECT_API_URL` 로 server 에 접속하므로, server 컨테이너가 없는 호스트에서도 API 만 닿으면 실행됩니다 (host 에 prefect CLI + jq 필요).
 
 ```bash
 #!/usr/bin/env bash
 # register_pool.sh — register (or update) one Prefect work pool via the server API.
-# __version__ = "0.1.1"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.1.2"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Idempotent: --overwrite keeps the base job template in sync. Runs on any host that can reach the
 # server API (needs the prefect CLI + jq locally; no server container required). PREFECT_API_URL is
-# taken from docker-compose.env — it is both the API address this script calls and the address
+# taken from docker-compose.env_example — it is both the API address this script calls and the address
 # injected into the template's env.default, so flow containers know where the server is.
 # IMAGE_REGISTRY (same env file) is prefixed to the template's bare image.default, so every worker
 # pulls the flow image (multi-arch) from the registry instead of needing a local build.
@@ -327,7 +327,7 @@ set -euo pipefail
 POOL_NAME=""                           # work pool name, e.g. high_performance | low_performance
 TEMPLATE_FILE=""                       # base job template on the host, e.g. docker-pool-template-high.json
 CONCURRENCY_LIMIT=0                    # pool-wide max concurrent runs (0 = no limit)
-ENV_FILE="../docker-compose.env"      # shared address source; falls back to the committed _example
+ENV_FILE="../docker-compose.env_example"      # shared address source (real values, git-ignored)
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -347,8 +347,7 @@ fi
 command -v jq >/dev/null 2>&1 || { echo "jq is required to build the base job template env. Install jq and retry." >&2; exit 1; }
 command -v prefect >/dev/null 2>&1 || { echo "the prefect CLI is required (pip install prefect). Install and retry." >&2; exit 1; }
 
-# Use the real env if present, otherwise the committed _example (placeholders).
-[ -f "$ENV_FILE" ] || ENV_FILE="../docker-compose.env_example"
+# The real values live in the git-ignored _example; the committed docker-compose.env holds placeholders only.
 [ -f "$ENV_FILE" ] || { echo "env file not found: $ENV_FILE" >&2; exit 1; }
 
 # Load the addresses (exported) from the single source; PREFECT_API_URL now steers the prefect CLI
@@ -401,9 +400,9 @@ server 에 backing service **주소 Variable** (MinIO·PostgreSQL·MLflow endpoi
 ```bash
 #!/usr/bin/env bash
 # register_variables.sh — register the shared backing-service ADDRESS variables on the Prefect server.
-# __version__ = "0.0.10"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.11"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Single, non-secret source of backing addresses (LAN IP). Flow code and host tools (catalog.py) read
-# them via prefect Variables from the server, so no docker-compose.env is needed outside containers.
+# them via prefect Variables from the server, so no docker-compose.env_example is needed outside containers.
 # Run after the server is up (run_server.sh). Idempotent (--overwrite).
 #
 #   ./register_variables.sh --minio http://<MINIO_IP>:9000 --postgresql <POSTGRESQL_IP>:5432 \

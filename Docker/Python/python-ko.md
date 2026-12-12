@@ -1,5 +1,5 @@
 # Python — Application Runtime Container
-Rev. 13 | Created: 2026-06-17 | Updated: 2026-10-11 01:25 CDT
+Rev. 14 | Created: 2026-06-17 | Updated: 2026-12-12 04:17 CST
 
 이 컨테이너는 이 스택에서 **파이썬 애플리케이션 실행 환경**으로 쓰입니다. 버전을 `3.11.15` 로 고정한 이미지를 빌드하여, 호스트에 파이썬이나 의존성을 따로 설치하지 않고도 동일한 환경에서 분석·학습 코드를 실행합니다. 데이터베이스 컨테이너 (예: MongoDB) 가 데이터를 저장하는 역할이라면, 이 컨테이너는 그 데이터를 읽어 **연산을 수행하고 결과를 만들어 내는 역할**을 맡습니다.
 
@@ -84,7 +84,7 @@ Table 1. Files of the image
     python:
       build: .                        # Build the image from the Dockerfile in the current folder.
       env_file:
-        - docker-compose.env          # Inject connection info.
+        - docker-compose.env_example          # Inject connection info.
       volumes:
         # Connect the host's app/ to the container's /app so code changes apply without a rebuild.
         - ./app:/app
@@ -120,17 +120,17 @@ Table 1. Files of the image
 
 ### Credentials
 
-  다른 서비스 (MongoDB·PostgreSQL 등) 에 접속하기 위한 연결 정보는 `docker-compose.env` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽어 `os.environ` 에서 꺼내 씁니다. 실제 값이 담긴 `docker-compose.env` 는 `.gitignore` 로 git 추적에서 제외하고, 비밀값을 비운 `docker-compose.env_example` 만 커밋합니다.
+  다른 서비스 (MongoDB·PostgreSQL 등) 에 접속하기 위한 연결 정보는 `docker-compose.env_example` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽어 `os.environ` 에서 꺼내 씁니다. 실제 값이 담긴 `docker-compose.env_example` 은 `.gitignore` 로 git 추적에서 제외하고, placeholder 만 담은 `docker-compose.env` 를 커밋합니다.
 
   ```dotenv
-  # docker-compose.env_example  (Python)
-  # Fill every CHANGE_ME with a real value. This file holds secrets, so exclude it from git via .gitignore.
+  # docker-compose.env  (Python)
+  # Committed template, placeholders only. Copy it to docker-compose.env_example and fill in the real values; compose reads that file.
 
   CHANGE_ME=CHANGE_ME
   ```
 
   - 접속할 서비스가 정해지면 그 서비스가 요구하는 키 (예: `MONGODB_URI`) 를 이 파일에 추가하고, 코드에서는 `os.environ["MONGODB_URI"]` 처럼 환경변수로 읽습니다.
-  - 비밀값은 코드·`docker-compose.yml` 에 평문으로 적지 않습니다. 실제 `docker-compose.env` 는 git 이 아니라 안전한 채널로 공유합니다.
+  - 비밀값은 코드·`docker-compose.yml` 에 평문으로 적지 않습니다. 실제 `docker-compose.env_example` 은 git 이 아니라 안전한 채널로 공유합니다.
   - 같은 호스트의 서비스끼리는 공유 네트워크 `mlops` 안에서 **서비스명** (예: `mongo`) 으로 접속하므로, 호스트명 자리에 `localhost` 대신 서비스명을 씁니다.
 
 ## 3. Access

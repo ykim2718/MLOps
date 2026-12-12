@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run_worker.sh — start the Prefect worker compose stack on a worker machine.
-# __version__ = "0.0.30"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.31"  # Semantic Versioning:  Version = Major.Minor.Patch
 #
 # Brings up prefect_worker, which polls the given work pool. WORK_POOL/WORKER_LIMIT are read from
 # this shell at "docker compose up" (compose interpolation), so they are exported below.
@@ -23,7 +23,7 @@
 # Any other queue's worker is named '<hostname>-<queue>@<LAN IP>' and runs as its own compose project
 # (prefect-worker-<queue>), so it starts and stops beside the 'default' worker.
 #
-# The worker image is pulled from IMAGE_REGISTRY (read from ../docker-compose.env, which must exist), so a new
+# The worker image is pulled from IMAGE_REGISTRY (read from ../docker-compose.env_example, which must exist), so a new
 # machine needs no local build; re-running this script pulls the latest pushed image.
 #
 # After the worker is up, its --worker-limit is recorded in the server Variable worker_limits as
@@ -48,12 +48,12 @@ while [ $# -gt 0 ]; do
 done
 
 COMPOSE="docker-compose.worker.yml"
-ENV_FILE="../docker-compose.env"   # shared address source; the committed _example (placeholders) is never read
+ENV_FILE="../docker-compose.env_example"   # shared address source (real values, git-ignored)
 
-# The real env file is required; the _example holds placeholders only.
+# The real env file is required; the committed docker-compose.env holds placeholders only.
 if [ ! -f "$ENV_FILE" ]; then
     echo "env file not found: $ENV_FILE" >&2
-    echo "Copy ../docker-compose.env_example to ../docker-compose.env and set the real values there." >&2
+    echo "Copy ../docker-compose.env to ../docker-compose.env_example and set the real values there." >&2
     exit 1
 fi
 
@@ -71,7 +71,7 @@ fi
 CONTAINER_API_URL="$(sed -n 's/^PREFECT_API_URL=//p' "$ENV_FILE" | tail -n 1 | tr -d '\r')"
 if [ -z "$CONTAINER_API_URL" ] || [[ "$CONTAINER_API_URL" == *"<"* ]]; then
     echo "PREFECT_API_URL missing or still a placeholder in $ENV_FILE (got '$CONTAINER_API_URL')." >&2
-    echo "Copy ../docker-compose.env_example to ../docker-compose.env and set the server address there." >&2
+    echo "Copy ../docker-compose.env to ../docker-compose.env_example and set the server address there." >&2
     exit 1
 fi
 WORKER_ENV_FILE="$ENV_FILE"   # compose env_file; relative to this folder, which is also the compose file's folder

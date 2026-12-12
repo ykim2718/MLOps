@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # push_worker_image.sh — build the Prefect worker image for several CPU architectures and push it to the registry.
-# __version__ = "0.0.1"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.2"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Author: yRocket
 #
 # Builds Dockerfile.worker as one multi-arch image <registry>/prefect-worker:<tag> and pushes it, so every worker
 # machine (amd64 PC, arm64 Mac) pulls its own variant through run_worker.sh. The registry defaults to IMAGE_REGISTRY
-# of ../docker-compose.env (else the _example), the same value run_worker.sh pulls from.
+# of ../docker-compose.env_example, the same value run_worker.sh pulls from.
 #
-#   ./push_worker_image.sh                                  # registry = IMAGE_REGISTRY of ../docker-compose.env
+#   ./push_worker_image.sh                                  # registry = IMAGE_REGISTRY of ../docker-compose.env_example
 #   ./push_worker_image.sh --registry localhost:12357       # on the registry machine itself
 #   ./push_worker_image.sh --platform linux/arm64           # one architecture only
 #
@@ -40,12 +40,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-cd "$(dirname "$0")"   # Dockerfile.worker and ../docker-compose.env are relative to this folder
+cd "$(dirname "$0")"   # Dockerfile.worker and ../docker-compose.env_example are relative to this folder
 [ -f Dockerfile.worker ] || { echo "Dockerfile.worker not found in $(pwd)." >&2; exit 1; }
 
 if [ -z "$REGISTRY" ]; then
-    ENV_FILE="../docker-compose.env"
-    [ -f "$ENV_FILE" ] || ENV_FILE="../docker-compose.env_example"
+    ENV_FILE="../docker-compose.env_example"
     [ -f "$ENV_FILE" ] || { echo "env file not found: $ENV_FILE" >&2; exit 1; }
     REGISTRY="$(sed -n 's/^IMAGE_REGISTRY=//p' "$ENV_FILE" | tail -n 1 | tr -d '\r')"
     REGISTRY_SOURCE="IMAGE_REGISTRY in $ENV_FILE"
@@ -54,7 +53,7 @@ else
 fi
 if [ -z "$REGISTRY" ] || [[ "$REGISTRY" == *"<"* ]] || [[ "$REGISTRY" == */* ]]; then
     echo "Registry missing, a placeholder or not <host>:<port> (got '$REGISTRY' from $REGISTRY_SOURCE)." >&2
-    echo "Set IMAGE_REGISTRY in ../docker-compose.env or pass --registry <host:port>." >&2
+    echo "Set IMAGE_REGISTRY in ../docker-compose.env_example or pass --registry <host:port>." >&2
     exit 1
 fi
 if [ -z "$PLATFORM" ] || [ -z "$TAG" ]; then

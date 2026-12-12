@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # register_pool.sh — register (or update) one Prefect work pool via the server API.
-# __version__ = "0.1.1"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.1.2"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Idempotent: --overwrite keeps the base job template in sync. Runs on any host that can reach the
 # server API (needs the prefect CLI + jq locally; no server container required). PREFECT_API_URL is
-# taken from docker-compose.env — it is both the API address this script calls and the address
+# taken from docker-compose.env_example — it is both the API address this script calls and the address
 # injected into the template's env.default, so flow containers know where the server is.
 # IMAGE_REGISTRY (same env file) is prefixed to the template's bare image.default, so every worker
 # pulls the flow image (multi-arch) from the registry instead of needing a local build.
@@ -17,7 +17,7 @@ set -euo pipefail
 POOL_NAME=""                           # work pool name, e.g. high_performance | low_performance
 TEMPLATE_FILE=""                       # base job template on the host, e.g. docker-pool-template-high.json
 CONCURRENCY_LIMIT=0                    # pool-wide max concurrent runs (0 = no limit)
-ENV_FILE="../docker-compose.env"      # shared address source; falls back to the committed _example
+ENV_FILE="../docker-compose.env_example"      # shared address source (real values, git-ignored)
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -37,8 +37,7 @@ fi
 command -v jq >/dev/null 2>&1 || { echo "jq is required to build the base job template env. Install jq and retry." >&2; exit 1; }
 command -v prefect >/dev/null 2>&1 || { echo "the prefect CLI is required (pip install prefect). Install and retry." >&2; exit 1; }
 
-# Use the real env if present, otherwise the committed _example (placeholders).
-[ -f "$ENV_FILE" ] || ENV_FILE="../docker-compose.env_example"
+# The real values live in the git-ignored _example; the committed docker-compose.env holds placeholders only.
 [ -f "$ENV_FILE" ] || { echo "env file not found: $ENV_FILE" >&2; exit 1; }
 
 # Load the addresses (exported) from the single source; PREFECT_API_URL now steers the prefect CLI

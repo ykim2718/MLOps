@@ -1,5 +1,5 @@
 # MLOps Prefect Stack: Flow
-Rev. 4 | Created: 2026-10-10 | Updated: 2026-10-14 11:36 CDT
+Rev. 5 | Created: 2026-10-10 | Updated: 2026-12-12 04:17 CST
 
 - [1. Purpose](#1-purpose)
 - [2. Role](#2-role)
@@ -82,11 +82,11 @@ Pipeline Flow 는 worker 가 job 마다 띄우는 per-flow 컨테이너입니다
   build 하는 machine 의 `PrefectFlow/` 에서 `push_flow_image.sh` 를 실행합니다. `Dockerfile.pipeline_flow`, `requirements.txt`, `pipeline.py` 를 바꿀 때마다 다시 실행합니다 (코드는 [Appendix D](#appendix-d-push_flow_imagesh)).
 
   ```bash
-  ./push_flow_image.sh                              # registry = IMAGE_REGISTRY of ../docker-compose.env
+  ./push_flow_image.sh                              # registry = IMAGE_REGISTRY of ../docker-compose.env_example
   ./push_flow_image.sh --registry localhost:12357   # on the registry machine itself
   ```
 
-  - `--registry <host:port>` — image 를 올릴 registry 입니다. 생략하면 `../docker-compose.env` (없으면 `_example`) 의 `IMAGE_REGISTRY` 를 쓰고, 값이 비었거나 자리표시자면 build 전에 멈춥니다.
+  - `--registry <host:port>` — image 를 올릴 registry 입니다. 생략하면 `../docker-compose.env_example` 의 `IMAGE_REGISTRY` 를 쓰고, 값이 비었거나 자리표시자면 build 전에 멈춥니다.
   - `--platform <list>` — build 할 CPU architecture 입니다. 기본값 `linux/amd64,linux/arm64` 는 두 architecture 의 이미지를 한 tag 로 묶고, worker machine 은 run 마다 자기 architecture 의 것을 받습니다. Build 하는 machine 과 다른 architecture 는 emulation 으로 build 되어 훨씬 오래 걸립니다.
   - `--tag <tag>` — image tag 입니다 (기본 `latest`). Base job template 의 기본값이 `pipeline-flow:latest` 이므로, 다른 tag 는 그 tag 를 지정한 deployment 에서만 쓰입니다.
 
@@ -480,15 +480,15 @@ build 하는 machine 에서 flow image 를 여러 CPU architecture 로 build 해
 ```bash
 #!/usr/bin/env bash
 # push_flow_image.sh — build the Pipeline Flow image (flow image) for several CPU architectures and push it.
-# __version__ = "0.0.1"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.2"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Author: yRocket
 #
 # Builds Dockerfile.pipeline_flow as one multi-arch image <registry>/pipeline-flow:<tag> and pushes it, so every
 # worker machine (amd64 PC, arm64 Mac) pulls its own variant for each flow run. The registry defaults to
-# IMAGE_REGISTRY of ../docker-compose.env (else the _example), the same value register_pool.sh prefixes to the
+# IMAGE_REGISTRY of ../docker-compose.env_example, the same value register_pool.sh prefixes to the
 # pool templates' image.default (pipeline-flow:latest).
 #
-#   ./push_flow_image.sh                                    # registry = IMAGE_REGISTRY of ../docker-compose.env
+#   ./push_flow_image.sh                                    # registry = IMAGE_REGISTRY of ../docker-compose.env_example
 #   ./push_flow_image.sh --registry localhost:12357         # on the registry machine itself
 #   ./push_flow_image.sh --platform linux/arm64             # one architecture only
 #
@@ -522,14 +522,13 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-cd "$(dirname "$0")"   # the Dockerfile, its COPY sources and ../docker-compose.env are relative to this folder
+cd "$(dirname "$0")"   # the Dockerfile, its COPY sources and ../docker-compose.env_example are relative to this folder
 for f in Dockerfile.pipeline_flow requirements.txt pipeline.py; do
     [ -f "$f" ] || { echo "$f not found in $(pwd); the build copies it into the image." >&2; exit 1; }
 done
 
 if [ -z "$REGISTRY" ]; then
-    ENV_FILE="../docker-compose.env"
-    [ -f "$ENV_FILE" ] || ENV_FILE="../docker-compose.env_example"
+    ENV_FILE="../docker-compose.env_example"
     [ -f "$ENV_FILE" ] || { echo "env file not found: $ENV_FILE" >&2; exit 1; }
     REGISTRY="$(sed -n 's/^IMAGE_REGISTRY=//p' "$ENV_FILE" | tail -n 1 | tr -d '\r')"
     REGISTRY_SOURCE="IMAGE_REGISTRY in $ENV_FILE"
@@ -538,7 +537,7 @@ else
 fi
 if [ -z "$REGISTRY" ] || [[ "$REGISTRY" == *"<"* ]] || [[ "$REGISTRY" == */* ]]; then
     echo "Registry missing, a placeholder or not <host>:<port> (got '$REGISTRY' from $REGISTRY_SOURCE)." >&2
-    echo "Set IMAGE_REGISTRY in ../docker-compose.env or pass --registry <host:port>." >&2
+    echo "Set IMAGE_REGISTRY in ../docker-compose.env_example or pass --registry <host:port>." >&2
     exit 1
 fi
 if [ -z "$PLATFORM" ] || [ -z "$TAG" ]; then

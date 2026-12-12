@@ -1,5 +1,5 @@
 # MLflow — Experiment Tracking & Model Registry
-Rev. 60 | Created: 2026-06-15 | Updated: 2026-10-11 01:27 CDT
+Rev. 61 | Created: 2026-06-15 | Updated: 2026-12-12 04:17 CST
 
 MLflow 는 실험의 **파라미터·지표를 추적** 하고, 학습된 **모델을 레지스트리로 관리·배포·서빙** 하는 도구입니다. 이 스택에서는 저장소를 두 곳으로 나눠, 가벼운 메타데이터는 메타데이터 DB 에, 실제 산출물은 오브젝트 스토리지에 둡니다.
 
@@ -103,10 +103,10 @@ docker compose up -d
 
 ### Credentials
 
-  접속 값은 `docker-compose.env` 한 파일에 모으고 컨테이너가 `env_file` 로 읽습니다. 실제 값이 담긴 `docker-compose.env` 는 `.gitignore` 로 git 추적에서 제외하고, 비밀값을 비운 `docker-compose.env_example` 만 커밋합니다.
+  접속 값은 `docker-compose.env_example` 한 파일에 모으고 컨테이너가 `env_file` 로 읽습니다. 실제 값이 담긴 `docker-compose.env_example` 은 `.gitignore` 로 git 추적에서 제외하고, placeholder 만 담은 `docker-compose.env` 를 커밋합니다.
 
   ```dotenv
-  # docker-compose.env_example  (all values are CHANGE_ME placeholders — do not expose real values)
+  # docker-compose.env  (all values are CHANGE_ME placeholders — do not expose real values)
   POSTGRES_USER=CHANGE_ME             # backend (PostgreSQL mlflow DB) account — same value as PostgreSQL
   POSTGRES_PASSWORD=CHANGE_ME
   POSTGRES_HOST_PORT=<POSTGRESQL_IP>:5432  # backend host:port — postgres 가 다른 호스트면 그 LAN IP:포트
@@ -115,8 +115,8 @@ docker compose up -d
   MLFLOW_S3_ENDPOINT_URL=http://minio:9000
   ```
 
-  - 명령 안에서 값을 참조할 때는 `$$POSTGRES_USER`·`$$POSTGRES_HOST_PORT` 처럼 `$$` 로 적습니다. `$$` 는 compose 가 `$` 로 바꿔 컨테이너 셸이 `env_file` 값으로 확장합니다 (그래서 host:port 도 compose 를 안 고치고 `docker-compose.env` 로만 바꿀 수 있습니다).
-  - 모든 `CHANGE_ME` 는 강한 값으로 교체하고, 실제 `docker-compose.env` 는 git 이 아니라 안전한 채널로 공유합니다.
+  - 명령 안에서 값을 참조할 때는 `$$POSTGRES_USER`·`$$POSTGRES_HOST_PORT` 처럼 `$$` 로 적습니다. `$$` 는 compose 가 `$` 로 바꿔 컨테이너 셸이 `env_file` 값으로 확장합니다 (그래서 host:port 도 compose 를 안 고치고 `docker-compose.env_example` 로만 바꿀 수 있습니다).
+  - 모든 `CHANGE_ME` 는 강한 값으로 교체하고, 실제 `docker-compose.env_example` 은 git 이 아니라 안전한 채널로 공유합니다.
 
 ## 3. Tracking
 

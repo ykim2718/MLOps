@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # push_flow_image.sh — build the Pipeline Flow image (flow image) for several CPU architectures and push it.
-# __version__ = "0.0.1"  # Semantic Versioning:  Version = Major.Minor.Patch
+# __version__ = "0.0.2"  # Semantic Versioning:  Version = Major.Minor.Patch
 # Author: yRocket
 #
 # Builds Dockerfile.pipeline_flow as one multi-arch image <registry>/pipeline-flow:<tag> and pushes it, so every
 # worker machine (amd64 PC, arm64 Mac) pulls its own variant for each flow run. The registry defaults to
-# IMAGE_REGISTRY of ../docker-compose.env (else the _example), the same value register_pool.sh prefixes to the
+# IMAGE_REGISTRY of ../docker-compose.env_example, the same value register_pool.sh prefixes to the
 # pool templates' image.default (pipeline-flow:latest).
 #
-#   ./push_flow_image.sh                                    # registry = IMAGE_REGISTRY of ../docker-compose.env
+#   ./push_flow_image.sh                                    # registry = IMAGE_REGISTRY of ../docker-compose.env_example
 #   ./push_flow_image.sh --registry localhost:12357         # on the registry machine itself
 #   ./push_flow_image.sh --platform linux/arm64             # one architecture only
 #
@@ -42,14 +42,13 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-cd "$(dirname "$0")"   # the Dockerfile, its COPY sources and ../docker-compose.env are relative to this folder
+cd "$(dirname "$0")"   # the Dockerfile, its COPY sources and ../docker-compose.env_example are relative to this folder
 for f in Dockerfile.pipeline_flow requirements.txt pipeline.py; do
     [ -f "$f" ] || { echo "$f not found in $(pwd); the build copies it into the image." >&2; exit 1; }
 done
 
 if [ -z "$REGISTRY" ]; then
-    ENV_FILE="../docker-compose.env"
-    [ -f "$ENV_FILE" ] || ENV_FILE="../docker-compose.env_example"
+    ENV_FILE="../docker-compose.env_example"
     [ -f "$ENV_FILE" ] || { echo "env file not found: $ENV_FILE" >&2; exit 1; }
     REGISTRY="$(sed -n 's/^IMAGE_REGISTRY=//p' "$ENV_FILE" | tail -n 1 | tr -d '\r')"
     REGISTRY_SOURCE="IMAGE_REGISTRY in $ENV_FILE"
@@ -58,7 +57,7 @@ else
 fi
 if [ -z "$REGISTRY" ] || [[ "$REGISTRY" == *"<"* ]] || [[ "$REGISTRY" == */* ]]; then
     echo "Registry missing, a placeholder or not <host>:<port> (got '$REGISTRY' from $REGISTRY_SOURCE)." >&2
-    echo "Set IMAGE_REGISTRY in ../docker-compose.env or pass --registry <host:port>." >&2
+    echo "Set IMAGE_REGISTRY in ../docker-compose.env_example or pass --registry <host:port>." >&2
     exit 1
 fi
 if [ -z "$PLATFORM" ] || [ -z "$TAG" ]; then

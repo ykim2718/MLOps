@@ -1,5 +1,5 @@
 # PostgreSQL — Backend Metadata Store
-Rev. 55 | Created: 2026-06-15 | Updated: 2026-10-11 01:25 CDT
+Rev. 56 | Created: 2026-06-15 | Updated: 2026-12-12 04:17 CST
 
 PostgreSQL 은 Prefect Automation Workflow stack의 **Backend Metadata Store** 역할을 합니다. 한 인스턴스 안에서 `prefect` · `mlflow` · `optuna` · `catalog` **4개의 논리 DB** 를 함께 운영하며, 각 도구가 자기 DB 에만 접속합니다 — **Prefect** (오케스트레이터) → `prefect`, **MLflow** (실험 추적·모델 레지스트리) → `mlflow`, **Optuna** (하이퍼파라미터 튜닝) → `optuna`, **Python** (데이터 catalog 접근 계층) → `catalog`. 실제 대용량 데이터·모델·아티팩트는 여기 두지 않고 오브젝트 스토리지에 보관하며, PostgreSQL 에는 **메타데이터 (상태·기록·catalog) 만** 저장합니다.
 
@@ -111,10 +111,10 @@ docker compose up -d
 
 ### Credentials
 
-  접속 계정은 `docker-compose.env_example` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽으며 호스트 파이썬은 같은 값을 환경변수로 올려 `os.environ` 에서 읽습니다. 이 학습 스택은 실제 비밀값을 쓰지 않으므로 placeholder 가 담긴 이 파일을 그대로 커밋해 씁니다. 실제 비밀값이 필요한 환경이라면 이 파일에 적지 말고 git 에서 제외한 별도 파일에 담아 `env_file` 이 그쪽을 읽게 합니다.
+  접속 계정은 `docker-compose.env_example` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽으며 호스트 파이썬은 같은 값을 환경변수로 올려 `os.environ` 에서 읽습니다. 실제 값이 담긴 `docker-compose.env_example` 은 `.gitignore` 로 git 추적에서 제외하고, placeholder 만 담은 `docker-compose.env` 를 커밋합니다.
 
   ```dotenv
-  # docker-compose.env_example  (placeholders for the study stack — PGADMIN_DEFAULT_EMAIL must be a valid email format)
+  # docker-compose.env  (placeholders for the study stack — PGADMIN_DEFAULT_EMAIL must be a valid email format)
   POSTGRES_USER=CHANGE_ME
   POSTGRES_PASSWORD=CHANGE_ME
   PGADMIN_DEFAULT_EMAIL=admin@example.com

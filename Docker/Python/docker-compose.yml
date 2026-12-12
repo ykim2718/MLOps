@@ -1,5 +1,5 @@
 #docker-compose.yml
-# __version__ = "0.0.10"
+# __version__ = "0.0.11"
 
 name: python                        # Fix the project name (prefix of container and volume names).
 
@@ -7,7 +7,7 @@ services:
   python:
     build: .                        # Build the image from the Dockerfile in the current folder.
     env_file:
-      - docker-compose.env          # Inject connection info for the control-node services.
+      - docker-compose.env_example          # Inject connection info for the control-node services.
     volumes:
       # Connect the host's app/ to the container's /app so code changes apply without a rebuild.
       - ./app:/app

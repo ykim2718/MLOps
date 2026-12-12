@@ -1,6 +1,6 @@
 # MinIO — Object Storage
 
-Rev. 110 | Created: 2026-06-14 | Updated: 2026-09-30 00:17 CDT
+Rev. 111 | Created: 2026-06-14 | Updated: 2026-12-12 04:17 CST
 
 **MinIO**는 **AWS S3 (Amazon Simple Storage Service) 와 100% 호환되는 오픈소스 오브젝트 스토리지**입니다. 클라우드 (AWS) 없이 사내 server 나 로컬 도커에 띄워 "내 S3"처럼 쓸 수 있어, 데이터셋·모델·MLflow artifact 등 **실제 대용량 데이터의 보관 위치**로 사용합니다.
 
@@ -64,7 +64,7 @@ networks:
   - `--ignore-existing` 으로 버킷이 이미 있으면 통과하고, 버저닝도 멱등하므로 **재기동해도 안전** 합니다.
   - `$$VAR` (예: `$$MINIO_ROOT_USER`) 는 compose 가 `$` 로 바꿔 컨테이너 셸이 `env_file` 값으로 확장합니다.
 - `ports` 의 두 포트는 용도가 다릅니다. `9000` 은 **S3 API** (코드·`mc`·boto3 등 프로그램이 데이터를 읽고 쓰는 endpoint) 이고, `9001` 은 **웹 console** (사람이 브라우저로 보는 GUI) 이라, 서로 다른 클라이언트를 위한 별개 채널이므로 둘 다 노출합니다.
-- `env_file` 은 루트 계정 (`MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`) 을 yml 에 평문으로 두지 않고 `docker-compose.env` 에서 읽어 주입합니다.
+- `env_file` 은 루트 계정 (`MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`) 을 yml 에 평문으로 두지 않고 `docker-compose.env_example` 에서 읽어 주입합니다.
 - `volumes: minio-data:/data` 는 데이터를 named volume 에 영속 저장하여, 컨테이너를 지워도 데이터가 보존되게 합니다.
 - `healthcheck` 는 `mc ready local` 로 기동 완료를 확인하여, 다른 서비스가 이 상태를 기다릴 수 있게 합니다.
 - `networks: mlops` 는 같은 호스트의 다른 서비스가 `minio` 서비스명으로 접속하도록 공유 외부 네트워크에 연결합니다.
@@ -137,7 +137,7 @@ MinIO는 S3 호환이라 두 가지 클라이언트로 접근합니다 — **파
   # CLI
   # mc alias (once) — referenced as 'local' afterwards.
   # format: mc alias set <alias> <url> <ACCESS_KEY> <SECRET_KEY>
-  #   <ACCESS_KEY> = MINIO_ROOT_USER, <SECRET_KEY> = MINIO_ROOT_PASSWORD (actual values in docker-compose.env)
+  #   <ACCESS_KEY> = MINIO_ROOT_USER, <SECRET_KEY> = MINIO_ROOT_PASSWORD (actual values in docker-compose.env_example)
   mc alias set local http://<server>:9000 <ACCESS_KEY> <SECRET_KEY>
   ```
 
@@ -215,17 +215,17 @@ MinIO는 S3 호환이라 두 가지 클라이언트로 접근합니다 — **파
 
 ## 4. Credentials
 
-접속 계정은 `docker-compose.env` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽으며 호스트 파이썬 (boto3)·`mc` 는 같은 값을 환경변수로 올려 `os.environ` 등에서 읽습니다. 실제 값이 담긴 `docker-compose.env` 는 `.gitignore` 로 git 추적에서 제외하고, 비밀값을 비운 `docker-compose.env_example` 만 커밋합니다.
+접속 계정은 `docker-compose.env_example` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽으며 호스트 파이썬 (boto3)·`mc` 는 같은 값을 환경변수로 올려 `os.environ` 등에서 읽습니다. 실제 값이 담긴 `docker-compose.env_example` 은 `.gitignore` 로 git 추적에서 제외하고, placeholder 만 담은 `docker-compose.env` 를 커밋합니다.
 
 ```dotenv
-# docker-compose.env_example  (all values are CHANGE_ME placeholders — do not expose real values)
+# docker-compose.env  (all values are CHANGE_ME placeholders — do not expose real values)
 MINIO_ROOT_USER=CHANGE_ME
 MINIO_ROOT_PASSWORD=CHANGE_ME
 ```
 
 - 컨테이너 셸 명령 (예: entrypoint) 안에서 위 값을 참조할 때는 `$$MINIO_ROOT_USER` 처럼 `$$` 로 적습니다. `$$` 는 compose 가 `$` 로 바꿔 컨테이너 셸이 `env_file` 값으로 확장하며, `$` 단독은 compose 가 먼저 가로채므로 쓰지 않습니다.
 - 호스트 파이썬·`mc` 는 이 루트 계정을 access key/secret key 로 써서 접속합니다 (`MINIO_ROOT_USER`=access key, `MINIO_ROOT_PASSWORD`=secret key). 코드에 기록하지 말고 환경변수 (예: `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`) 로 둡니다.
-- 모든 `CHANGE_ME` 는 강한 계정/비밀번호로 교체하고, 실제 `docker-compose.env` 는 git 이 아니라 안전한 채널로 공유합니다.
+- 모든 `CHANGE_ME` 는 강한 계정/비밀번호로 교체하고, 실제 `docker-compose.env_example` 은 git 이 아니라 안전한 채널로 공유합니다.
 - 루트 계정은 전권이므로 **팀원에게 직접 주지 말고**, 권한을 좁힌 별도 access key 를 발급해 씁니다 ([§5](#5-read-only--scoped-access-keys) 참고).
 
 ## 5. Read-Only & Scoped Access Keys

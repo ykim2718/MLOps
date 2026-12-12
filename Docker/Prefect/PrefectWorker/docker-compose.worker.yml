@@ -11,14 +11,14 @@
 #   docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile.worker \
 #       -t <IMAGE_REGISTRY>/prefect-worker:latest --push .
 # Start:         ./run_worker.sh --work-pool high_performance   (pulls the image from IMAGE_REGISTRY)
-# __version__ = "0.0.18"
+# __version__ = "0.0.19"
 name: prefect-worker   # compose project name baked in (replaces -p); run_worker.sh relies on it
 services:
   prefect_worker:
     # multi-arch image from the registry (prefect + prefect-docker); the pool is chosen at start, not baked in
     image: ${IMAGE_REGISTRY:?run_worker.sh sets IMAGE_REGISTRY}/prefect-worker:latest
     env_file:
-      # PREFECT_API_URL: ../docker-compose.env (required; run_worker.sh rejects a missing file or a placeholder value)
+      # PREFECT_API_URL: ../docker-compose.env_example (required; run_worker.sh rejects a missing file or a placeholder value)
       - ${WORKER_ENV_FILE:?run_worker.sh sets WORKER_ENV_FILE}
     # --name <hostname>@<LAN IP> (set by run_worker.sh) tells the server which machine this worker runs on;
     # WORK_QUEUE_OPTION (run_worker.sh) is "--work-queue <queue>": --work-queue, else 'default'

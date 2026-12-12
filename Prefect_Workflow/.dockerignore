@@ -6,6 +6,7 @@
 .gitignore
 *.md
 docker-compose.env
+docker-compose.env_example
 artifacts/
 data/
 model/

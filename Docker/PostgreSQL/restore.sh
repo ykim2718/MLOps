@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# export POSTGRES_USER="실제_유저명"        # docker-compose.env의 값과 동일하게
+# export POSTGRES_USER="실제_유저명"        # docker-compose.env_example의 값과 동일하게
 # export POSTGRES_PASSWORD="실제_비밀번호"  # 검증에서 필요할 수 있음
 # ./restore.sh
 

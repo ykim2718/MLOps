@@ -1,5 +1,5 @@
 # MLOps Prefect Stack
-Rev. 634 | Created: 2026-06-13 | Updated: 2026-10-14 11:35 CDT
+Rev. 635 | Created: 2026-06-13 | Updated: 2026-12-12 04:17 CST
 
 <img src="assets/prefect-wordmark.png" alt="Prefect" height="100">
 
@@ -141,7 +141,7 @@ Table 3. Backing services and their endpoints
               docker-pool-template-high.json · docker-pool-template-low.json
               Dockerfile.pruner · prune_loop.sh
      run    : run_server.sh                       # in PrefectServer/: create network + compose up -d
-     config → ../docker-compose.env
+     config → ../docker-compose.env_example
               PREFECT_SERVER_DATABASE_CONNECTION_URL = <POSTGRESQL_IP>:5432/prefect
               PREFECT_API_URL                        = http://<server IP>:4200/api   # UI inherits this
        │
@@ -157,7 +157,7 @@ Table 3. Backing services and their endpoints
      files  : Dockerfile.worker · docker-compose.worker.yml · run_worker.sh · push_worker_image.sh
      run    : push_worker_image.sh                  # multi-arch build + push, on the build host, once
               run_worker.sh --work-pool <tier>  # compose pull + up -d, on every worker machine
-     config → ../docker-compose.env + shell
+     config → ../docker-compose.env_example + shell
               IMAGE_REGISTRY  = <host>:<port>              # registry of the worker image
               PREFECT_API_URL = http://prefect_server:4200/api
               WORK_POOL = high_performance | low_performance
@@ -169,7 +169,7 @@ Table 3. Backing services and their endpoints
               high_deployment.yml · low_deployment.yml
      run    : push_flow_image.sh                    # multi-arch build + push, on the build host
               prefect deploy --prefect-file <tier>_deployment.yml --name <tier>_deployment --no-prompt
-     config → ../docker-compose.env
+     config → ../docker-compose.env_example
               IMAGE_REGISTRY  = <host>:<port>              # registry of the flow image
               deployment parameters ({high,low}-deployment.yml)
               git_repo · git_commit_hash · minio_key · minio_bucket · submitter · payload
@@ -180,13 +180,13 @@ Table 3. Backing services and their endpoints
           config → run-code credentials (one or more blocks, nested)
                    <name> { minio · postgresql_catalog · postgresql_optuna }   # block name = any lowercase id (not tied to a person)
 
-  shared : docker-compose.env                      # at Docker/Prefect/ root; server & worker read ../docker-compose.env
+  shared : docker-compose.env_example                      # at Docker/Prefect/ root; server & worker read ../docker-compose.env_example
   ```
 
   <a id="fig-2"></a>
   Fig 2. Installation sequence and the configuration of each step
 
-  > 전제 — 이 3 docker 앞에 **PostgreSQL → (MinIO/MLflow)** 가 먼저 떠 있어야 합니다. `docker-compose.env` 의 DB URL 과 Secret 의 MinIO 키가 그 스택을 가리키므로, 각 폴더 compose 로 먼저 띄웁니다 (이 문서 범위 밖).
+  > 전제 — 이 3 docker 앞에 **PostgreSQL → (MinIO/MLflow)** 가 먼저 떠 있어야 합니다. `docker-compose.env_example` 의 DB URL 과 Secret 의 MinIO 키가 그 스택을 가리키므로, 각 폴더 compose 로 먼저 띄웁니다 (이 문서 범위 밖).
 
 ### 4.2 Setup Files
 
@@ -279,10 +279,10 @@ Table 3. Backing services and their endpoints
      python credentials.py --json-path yrocket.json --block-name yrocket     # save a block named "yrocket" (lowercase)
      ```
 
-  - **공유** — `Docker/Prefect/` 루트에 두고 server·worker compose 가 `../docker-compose.env` 로 읽음
+  - **공유** — `Docker/Prefect/` 루트에 두고 server·worker compose 가 `../docker-compose.env_example` 로 읽음
 
      ```
-     docker-compose.env             credentials · PREFECT_API_URL   (Docker/Prefect/ root)
+     docker-compose.env_example             credentials · PREFECT_API_URL   (Docker/Prefect/ root)
      ```
 
      <a id="fig-7"></a>
@@ -366,7 +366,7 @@ Table 3. Backing services and their endpoints
 Worker image 와 flow image 는 같은 docker registry 에서 받습니다. 두 image 를 올리는 방법은 [prefect-worker-ko.md §3](PrefectWorker/prefect-worker-ko.md#3-image) 와 [prefect-flow-ko.md §3](PrefectFlow/prefect-flow-ko.md#3-image) 에 있고, registry 와 pull policy 의 원리는 [prefect-registry-ko.md](prefect-registry-ko.md) 를 따릅니다.
 
 - Registry 는 `registry:2` container 로 host port `12357` 에 있습니다. 5000 은 같은 machine 의 MLflow 가 쓰므로 12357 을 골랐습니다.
-- Worker image 는 `<IMAGE_REGISTRY>/prefect-worker:latest`, flow image 는 `<IMAGE_REGISTRY>/pipeline-flow:latest` 입니다. `IMAGE_REGISTRY` 는 `docker-compose.env` 에 `<host>:<port>` 로 적습니다.
+- Worker image 는 `<IMAGE_REGISTRY>/prefect-worker:latest`, flow image 는 `<IMAGE_REGISTRY>/pipeline-flow:latest` 입니다. `IMAGE_REGISTRY` 는 `docker-compose.env_example` 에 `<host>:<port>` 로 적습니다.
 - Worker machine 의 docker daemon 은 `insecure-registries` 에 `<REGISTRY_IP>:12357` 을 가져야 HTTP registry 에서 pull 할 수 있습니다.
 - 같은 registry 를 다른 stack 도 씁니다. 그 stack 의 build script 는 `localhost:12357/yrocket-finance:latest` 를 push 하고, serve container 는 `POOL_IMAGE=<REGISTRY_IP>:12357/yrocket-finance:latest` 로 pool deployment 를 `image_pull_policy="Always"` 로 등록합니다.
 - Registry 에는 아직 `prefect-worker` 와 `pipeline-flow` repository 가 없고, 도는 worker 는 그 전에 local 에서 build 한 `prefect-worker:latest` 로 떠 있습니다.
@@ -377,15 +377,16 @@ Worker image 와 flow image 는 같은 docker registry 에서 받습니다. 두 
 
 ### 7.1 docker-compose.env_example
 
-  **server·worker 부트스트랩 값** (server 주소·backend DB URL) 만 `docker-compose.env_example` 에 모읍니다 (컨테이너가 `env_file` 로 읽음). backing 주소는 여기 없고 서버 Variable 에 있습니다 ([prefect-server-ko.md §4 Service Address Variables](PrefectServer/prefect-server-ko.md#4-service-address-variables)).
+  **server·worker 부트스트랩 값** (server 주소·backend DB URL) 만 `docker-compose.env_example` 에 모읍니다 (컨테이너가 `env_file` 로 읽음). 실제 값이 담긴 이 파일은 git 에서 제외하고, 아래처럼 placeholder 만 담은 `docker-compose.env` 를 커밋합니다. backing 주소는 여기 없고 서버 Variable 에 있습니다 ([prefect-server-ko.md §4 Service Address Variables](PrefectServer/prefect-server-ko.md#4-service-address-variables)).
 
   ```dotenv
-  # docker-compose.env_example  (Prefect stack — server/worker bootstrap config)
-  # __version__ = "0.0.17"
+  # docker-compose.env  (Prefect stack — server/worker bootstrap config)
+  # __version__ = "0.0.18"
   # Container-only config: read via env_file by prefect_server and prefect_worker. NOT used by host
   # tools. Backing-service addresses (MinIO / PostgreSQL / MLflow) live on the server as prefect Variables
   # (register_variables.sh) — a single, non-secret source read by the flow and by host tools alike.
-  # The real docker-compose.env is git-ignored; only this _example is committed. Secrets stay CHANGE_ME.
+  # Committed template, placeholders only. Copy it to docker-compose.env_example (git-ignored) and fill in the
+  # real values; the server, the worker and the scripts read that file. Secrets stay CHANGE_ME here.
 
   # -- Prefect server address (bootstrap) -------------------------------------
   # Server API address — used by the worker, by flow containers (via the base job template), and by
@@ -731,10 +732,10 @@ Worker machine 을 띄우기 전에, registry 를 띄운 machine 에서 한 번 
    prefect config set PREFECT_API_URL=http://<SERVER_IP>:4200/api
    ```
 
-3. MLOps local repository 를 clone 하고, `docker-compose.env_example` 을 `Docker/Prefect/docker-compose.env` 로 복사해 두 값을 채웁니다 ([§7.1](#71-docker-composeenv_example)). `run_worker.sh` 는 `docker-compose.env` 만 읽고, 이 파일이 없으면 멈춥니다. `_example` 은 자리표시자만 담으므로 직접 고치지 않습니다. DB 접속 값은 `prefect_server` 만 읽으므로 worker machine 에서는 `CHANGE_ME` 로 두어도 됩니다.
+3. MLOps local repository 를 clone 하고, `Docker/Prefect/docker-compose.env` 를 같은 folder 의 `docker-compose.env_example` 로 복사해 두 값을 채웁니다 ([§7.1](#71-docker-composeenv_example)). `run_worker.sh` 는 `docker-compose.env_example` 만 읽고, 이 파일이 없으면 멈춥니다. `docker-compose.env` 는 placeholder 만 담으므로 직접 고치지 않습니다. DB 접속 값은 `prefect_server` 만 읽으므로 worker machine 에서는 `CHANGE_ME` 로 두어도 됩니다.
 
    ```dotenv
-   # Docker/Prefect/docker-compose.env  (worker machine)
+   # Docker/Prefect/docker-compose.env_example  (worker machine)
    PREFECT_API_URL=http://<SERVER_IP>:4200/api
    IMAGE_REGISTRY=<REGISTRY_IP>:12357
    ```
@@ -755,7 +756,7 @@ Table 4. Push script options
 
 | Option       | Default                                                         | Recorded in                                         |
 | :----------: | :-------------------------------------------------------------: | :-------------------------------------------------: |
-| `--registry` | `../docker-compose.env` 의 `IMAGE_REGISTRY` (없으면 `_example`) | script 의 `REGISTRY=""` · 값은 `docker-compose.env` |
+| `--registry` | `../docker-compose.env_example` 의 `IMAGE_REGISTRY`             | script 의 `REGISTRY=""` · 값은 `docker-compose.env_example` |
 | `--platform` | `linux/amd64,linux/arm64`                                       | script 의 `PLATFORM=`                               |
 | `--tag`      | `latest`                                                        | script 의 `TAG=`                                    |
 

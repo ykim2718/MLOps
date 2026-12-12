@@ -1,5 +1,5 @@
 # MongoDB — Document Database
-Rev. 58 | Created: 2026-06-15 | Updated: 2026-10-11 01:25 CDT
+Rev. 59 | Created: 2026-06-15 | Updated: 2026-12-12 04:17 CST
 
 MongoDB 는 이 스택에서 **document 데이터베이스**로 쓰입니다. [DB-Engines 랭킹](https://db-engines.com/en/ranking) 기준 **2026년 현재 관계형 (relational) DB 를 제외하면 가장 인기 있는 DB 엔진** 으로, 비관계형 (NoSQL) 계열에서 1위입니다. 데이터를 행·열의 테이블이 아니라 **document (JSON 형태의 BSON)** 로 저장하며, 한 인스턴스 안에서 `yControl` · `yImprove` 같은 여러 **논리 DB** 를 함께 운영합니다. 각 DB 는 **collection** (관계형 DB 의 테이블에 해당) 을 담고, collection 은 document 를 담습니다. PostgreSQL 과 달리 빈 DB·collection 을 미리 만들지 않고, **첫 쓰기 (insert) 시점에 자동 생성** 됩니다.
 
@@ -67,7 +67,7 @@ networks:
 - `name: mongodb` 는 프로젝트명을 파일에 고정합니다. 이 값이 컨테이너·볼륨 이름의 앞가지가 되므로, `-p` 를 붙이지 않아도 (혹은 다른 폴더에서 띄워도) 항상 같은 프로젝트·같은 볼륨에 붙어 등록한 데이터가 어긋나지 않습니다.
 - `image: mongo:7` 은 공식 MongoDB 7 이미지를 사용한다는 뜻입니다.
 - `command` 는 인증 (`--auth`) 을 켠 채 mongod 를 member 하나짜리 replica set `rs0` (`--replSet rs0`) 으로 띄웁니다. 인증과 replica set 을 함께 쓰면 member 사이 인증용 keyfile (`--keyFile`) 이 필요하므로, 기동할 때마다 `/tmp/keyfile` 을 새로 만들고 mongod 실행 계정 (uid 999) 만 읽을 수 있게 합니다. Replica set 으로 띄우는 목적은 [Replica Set](#replica-set) 에 적습니다.
-- `env_file` 은 루트 계정 (`MONGO_INITDB_ROOT_USERNAME` / `MONGO_INITDB_ROOT_PASSWORD`) 을 yml 에 평문으로 두지 않고 `docker-compose.env` 에서 읽어 주입합니다.
+- `env_file` 은 루트 계정 (`MONGO_INITDB_ROOT_USERNAME` / `MONGO_INITDB_ROOT_PASSWORD`) 을 yml 에 평문으로 두지 않고 `docker-compose.env_example` 에서 읽어 주입합니다.
 - `ports: "27017:27017"` 는 호스트 파이썬·도구와 다른 컴퓨터가 접속할 수 있도록 27017 포트를 노출합니다.
 - `volumes: mongo-data:/data/db` 는 DB 데이터를 named volume 에 영속 저장하여, 컨테이너를 지워도 데이터가 보존되게 합니다.
 - `healthcheck` 는 `mongosh` 로 `db.adminCommand({ ping: 1 })` 을 보내 기동 완료를 확인합니다. `ping` 은 인증이 켜져 있어도 계정 없이 응답하므로 명령에 계정을 넣지 않습니다.
@@ -138,10 +138,10 @@ PostgreSQL 의 init SQL 같은 **DB 생성 단계가 없습니다** — DB·coll
 
 ### Credentials
 
-  접속 계정은 `docker-compose.env` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽으며 호스트 파이썬은 같은 값을 환경변수로 올려 `os.environ` 에서 읽습니다. 실제 값이 담긴 `docker-compose.env` 는 `.gitignore` 로 git 추적에서 제외하고, 비밀값을 비운 `docker-compose.env_example` 만 커밋합니다.
+  접속 계정은 `docker-compose.env_example` 한 곳에 모으고, 컨테이너는 `env_file` 로 읽으며 호스트 파이썬은 같은 값을 환경변수로 올려 `os.environ` 에서 읽습니다. 실제 값이 담긴 `docker-compose.env_example` 은 `.gitignore` 로 git 추적에서 제외하고, placeholder 만 담은 `docker-compose.env` 를 커밋합니다.
 
   ```dotenv
-  # docker-compose.env_example  (all values are CHANGE_ME placeholders — do not expose real values)
+  # docker-compose.env  (all values are CHANGE_ME placeholders — do not expose real values)
   MONGO_INITDB_ROOT_USERNAME=CHANGE_ME
   MONGO_INITDB_ROOT_PASSWORD=CHANGE_ME
   ```
@@ -149,7 +149,7 @@ PostgreSQL 의 init SQL 같은 **DB 생성 단계가 없습니다** — DB·coll
   - compose 파일의 컨테이너 셸 명령 안에서 위 값을 참조할 때는 `$$MONGO_INITDB_ROOT_USERNAME` 처럼 `$$` 로 적습니다. `$$` 는 compose 가 `$` 로 바꿔 컨테이너 셸이 `env_file` 값으로 확장하며, `$` 단독은 compose 가 먼저 가로채므로 쓰지 않습니다.
   - 호스트 파이썬용 연결 문자열 (URI) 은 `mongodb://<user>:<password>@<host>:27017/?authSource=admin` 형식으로 만들어 환경변수 (예: `MONGODB_URI`) 로 둡니다.
   - 루트·일반 사용자는 `admin` DB 에 만들어지므로, 그 계정으로 인증할 때는 `authSource=admin` 이 필요합니다.
-  - 모든 `CHANGE_ME` 는 강한 계정/비밀번호로 교체하고, 실제 `docker-compose.env` 는 git 이 아니라 안전한 채널로 공유합니다.
+  - 모든 `CHANGE_ME` 는 강한 계정/비밀번호로 교체하고, 실제 `docker-compose.env_example` 은 git 이 아니라 안전한 채널로 공유합니다.
 
 ### Replica Set
 
@@ -285,7 +285,7 @@ Table 4. docker compose exec and docker exec
 | Scaling | `--scale` 로 늘린 replica 중 자동 선택 | container 를 직접 지정해야 함 |
 | Use when | compose 로 관리하는 스택을 다룰 때 | 폴더·compose 파일과 무관하게 단발 접속할 때 |
 
-아래 명령의 `$MONGO_INITDB_ROOT_USERNAME` 등은 현재 셸 환경변수이며, 셸에 없으면 값을 직접 적거나 `set -a; . ./docker-compose.env; set +a` 로 먼저 불러옵니다.
+아래 명령의 `$MONGO_INITDB_ROOT_USERNAME` 등은 현재 셸 환경변수이며, 셸에 없으면 값을 직접 적거나 `set -a; . ./docker-compose.env_example; set +a` 로 먼저 불러옵니다.
 
 ### `docker compose exec` 방식
 
