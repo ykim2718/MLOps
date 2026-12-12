@@ -1,5 +1,5 @@
 # MLOps Prefect Stack: Server
-Rev. 5 | Created: 2026-10-10 | Updated: 2026-12-12 04:17 CST
+Rev. 6 | Created: 2026-10-10 | Updated: 2026-12-12 12:33 CST
 
 - [1. Purpose](#1-purpose)
 - [2. Server Setup](#2-server-setup)
@@ -24,11 +24,11 @@ Rev. 5 | Created: 2026-10-10 | Updated: 2026-12-12 04:17 CST
 
   ```yaml
   # docker-compose.server.yml
-  # __version__ = "0.0.14"
+  # __version__ = "0.0.16"
   name: prefect-server   # compose project name baked in (replaces -p); run_server.sh relies on it
   services:
     prefect_server:
-      image: prefecthq/prefect:3-latest
+      image: prefecthq/prefect:3.7.8-python3.12   # pinned: a newer server migrates the database
       command: prefect server start --host 0.0.0.0
       env_file:
         # PREFECT_SERVER_DATABASE_CONNECTION_URL + PREFECT_API_URL (host LAN IP); the UI inherits PREFECT_API_URL, so no PREFECT_UI_API_URL is needed.

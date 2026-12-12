@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# __version__ = "0.0.7"  # Semantic Versioning:  Version = Major.Minor.Patch  (bash port of my_trigger.bat)
+# __version__ = "0.0.10"  # Semantic Versioning:  Version = Major.Minor.Patch  (bash port of my_trigger.bat)
 #
 # start.sh — one-shot pool trigger. Calls `prefect deployment run` directly (no my_trigger.sh),
 # with every parameter pre-filled, so a single run kicks off the real deployment.
@@ -9,7 +9,13 @@
 # Bump GIT_COMMIT after every payload change (the pool runs the pinned SHA, not repo HEAD).
 set -euo pipefail
 
-PREFECT_API_URL_ARG="http://192.168.0.13:4200/api"
+# server address: read from the git-ignored env file, never written in this script
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PREFECT_ENV="$here/../../../Docker/Prefect/docker-compose.env_example"
+PREFECT_API_URL_ARG="$(sed -n 's/^PREFECT_API_URL=//p' "$PREFECT_ENV" | tr -d '\r')"
+case "$PREFECT_API_URL_ARG" in
+    ''|*'<'*) echo "start.sh: set PREFECT_API_URL in $PREFECT_ENV" >&2; exit 1 ;;
+esac
 PREFECT_DEPLOYMENT="pipeline/low_deployment"
 PREFECT_BLOCK="yrocket"
 GIT_REPO="https://github.com/ykim2718/MLOps.git"
