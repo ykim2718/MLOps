@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 1 | Created: 2026-12-13 | Updated: 2026-12-13 12:31 UTC
+Version 2 | Created: 2026-12-13 | Updated: 2026-12-13 12:38 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -122,6 +122,8 @@ Table 3. Prefect features used in the design
 - **worker**: work pool 을 polling 하다가 flow run 을 가져가 실행하는 process.
 
 ## Appendix B. Prefect Term
+
+Prefect 는 반복 실행을 Flow, Deployment, Schedule, Flow Run 네 용어로 나눈다. 매일 오전 6시 실행에서 Flow 는 수행할 작업의 코드, Deployment 는 그 Flow 의 실행 환경과 실행 설정, Schedule 은 매일 오전 6시라는 실행 규칙이다. Flow Run 은 Schedule 이 정한 시각마다 Deployment 가 실행되어 생기는 작업 instance 이다.
 
 매일 오전 6시에 실행하려면 Deployment 하나를 등록하고, 그 Deployment 가 주 7 번 실행된다. 7 개의 작업을 따로 등록하지 않는다.
 
