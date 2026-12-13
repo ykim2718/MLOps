@@ -1,5 +1,5 @@
 # MLOps Prefect Stack: Flow
-Rev. 5 | Created: 2026-10-10 | Updated: 2026-12-12 04:17 CST
+Rev. 6 | Created: 2026-10-10 | Updated: 2026-12-13 05:33 CST
 
 - [1. Purpose](#1-purpose)
 - [2. Role](#2-role)
@@ -340,7 +340,7 @@ Pipeline Flow 는 worker 가 job 마다 띄우는 per-flow 컨테이너입니다
 flow image 에 설치하는 파이썬 의존성 목록입니다 ([§3](#3-image)). 팀 소스는 이미지에 굽지 않고 런타임에 git worktree 로 받으므로 여기에는 라이브러리만 고정합니다 (base: `python:3.11.15`). 카테고리로 나눠 두고 버전은 `numpy` 기준에 맞춥니다.
 
 ```text
-# rev. 13
+# rev. 14
 # Python dependencies for the shared team Pipeline Flow image (base: python:3.11.15, see Dockerfile).
 # The team source is NOT baked; it is fetched into a git worktree at runtime, so only libraries are pinned here.
 
@@ -349,6 +349,7 @@ prefect>=3,<4                  # Prefect runtime (flow execution)
 pydantic>=2,<3                 # Prefect blocks are pydantic models (SecretDict in pipeline.py); pinned to Prefect 3
 boto3==1.34.131                # Object storage (MinIO, S3-compatible) access
 psycopg2-binary==2.9.9         # Catalog DB (PostgreSQL) access
+SQLAlchemy==2.0.59             # Optuna / MLflow DB layer; 2.1 makes postgresql:// use psycopg (v3), not psycopg2
 mlflow==2.14.1                 # Experiment tracking / model registry
 
 # --- Core ML / DL: model training / inference frameworks ---
