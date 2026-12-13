@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 4 | Created: 2026-12-13 | Updated: 2026-12-13 12:45 UTC
+Version 5 | Created: 2026-12-13 | Updated: 2026-12-13 12:48 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -136,6 +136,8 @@ Table 4. Objects for a daily 06:00 run
 | Deployment | 작업의 실행 환경과 실행 설정 | 1     | Prefect server DB                      |
 | Schedule   | 매일 오전 6시 실행 규칙      | 1     | Prefect server DB 의 Deployment record |
 | Flow Run   | 실제 실행되는 작업 instance  | 주 7  | Prefect server DB                      |
+
+Prefect server DB 는 Prefect server 가 기동할 때 환경 변수 `PREFECT_SERVER_DATABASE_CONNECTION_URL` 이 가리키는 DB 이다. 예를 들어 이 값을 `postgresql+asyncpg://<USER>:<PASSWORD>@<POSTGRESQL_IP>:5432/prefect` 로 두면, Deployment, Schedule, Flow Run 은 PostgreSQL 의 `prefect` DB 에 저장된다.
 
 ## Appendix C. Windows Update Reboot
 
