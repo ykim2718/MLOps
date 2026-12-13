@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 11 | Created: 2026-12-13 | Updated: 2026-12-13 14:38 UTC
+Version 12 | Created: 2026-12-13 | Updated: 2026-12-13 14:46 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -12,8 +12,9 @@ Version 11 | Created: 2026-12-13 | Updated: 2026-12-13 14:38 UTC
 
 ## 1. Purpose
 
-**Problem Statement**:<br>
-Prefect 를 scheduler 기능으로만 알고, AI Agent 나 Orchestrator 를 위한 기능은 모른다.
+**Problem Statement**:
+
+- Prefect 를 scheduler 기능으로만 알고, AI Agent 나 Orchestrator 를 위한 기능은 모른다.
 
 **Goal**:
 
