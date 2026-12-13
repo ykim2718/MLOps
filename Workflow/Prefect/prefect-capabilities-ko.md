@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 10 | Created: 2026-12-13 | Updated: 2026-12-13 14:29 UTC
+Version 11 | Created: 2026-12-13 | Updated: 2026-12-13 14:38 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -196,6 +196,9 @@ Table 6 의 객체 사이의 관계는 아래 Fig 2 이다.
 <img src="prefect-capabilities-ko_fig/fig2.svg" width="795" style="max-width: 100%;" alt="Fig 2">
 
 Fig 2. Prefect core object relationships
+
+- State 는 Flow Run 과 Task Run 이 지금 어느 단계에 있는지를 나타내는 값이다. 종류는 `SCHEDULED`, `PENDING`, `RUNNING`, `PAUSED`, `CANCELLING`, `COMPLETED`, `FAILED`, `CANCELLED`, `CRASHED` 아홉 가지이다.
+- Result 는 실행이 돌려준 값이고, State 는 그 실행이 어떻게 진행되고 끝났는지이다. Task Run 이 `FAILED` 로 끝나면 Result 는 없고 State 에 오류 내용이 남는다.
 
 ## Appendix C. Code Example
 
