@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 3 | Created: 2026-12-13 | Updated: 2026-12-13 12:44 UTC
+Version 4 | Created: 2026-12-13 | Updated: 2026-12-13 12:45 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -130,12 +130,12 @@ Prefect 는 반복 실행을 Flow, Deployment, Schedule, Flow Run 네 용어로 
 
 Table 4. Objects for a daily 06:00 run
 
-| Term       | Meaning                      | Count |
-| :--------: | :--------------------------: | :---: |
-| Flow       | 수행할 작업의 코드           | 1     |
-| Deployment | 작업의 실행 환경과 실행 설정 | 1     |
-| Schedule   | 매일 오전 6시 실행 규칙      | 1     |
-| Flow Run   | 실제 실행되는 작업 instance  | 주 7  |
+| Term       | Meaning                      | Count | Storage                                |
+| :--------: | :--------------------------: | :---: | :------------------------------------: |
+| Flow       | 수행할 작업의 코드           | 1     | Git 저장소의 코드 file                 |
+| Deployment | 작업의 실행 환경과 실행 설정 | 1     | Prefect server DB                      |
+| Schedule   | 매일 오전 6시 실행 규칙      | 1     | Prefect server DB 의 Deployment record |
+| Flow Run   | 실제 실행되는 작업 instance  | 주 7  | Prefect server DB                      |
 
 ## Appendix C. Windows Update Reboot
 
