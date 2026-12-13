@@ -1,15 +1,14 @@
 # Prefect Capabilities
-Version 6 | Created: 2026-12-13 | Updated: 2026-12-13 13:11 UTC
+Version 7 | Created: 2026-12-13 | Updated: 2026-12-13 13:21 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
 - [3. Capability Taxonomy](#3-capability-taxonomy)
 - [4. Application](#4-application)
 - [5. Implementation](#5-implementation)
-    - [5.1 Code Example](#51-code-example)
 - [Appendix A. Terminology](#appendix-a-terminology)
 - [Appendix B. Prefect Term](#appendix-b-prefect-term)
-- [Appendix C. Windows Update Reboot](#appendix-c-windows-update-reboot)
+- [Appendix C. Code Example](#appendix-c-code-example)
 
 ## 1. Purpose
 
@@ -70,7 +69,24 @@ Table 2. Prefect application areas
 
 ## 5. Implementation
 
-AI Agent 가 무엇을 수행할지 판단하면, Prefect 는 그 작업을 언제, 어디서, 어떤 순서로, 어떤 조건에서 실행하고 실패 시 어떻게 복구할지를 관리한다. 이 역할 분담을 [Appendix C](#appendix-c-windows-update-reboot) 의 Windows Update 재부팅에 적용한 design 은 아래 Fig 1 이다.
+AI Agent 가 무엇을 수행할지 판단하면, Prefect 는 그 작업을 언제, 어디서, 어떤 순서로, 어떤 조건에서 실행하고 실패 시 어떻게 복구할지를 관리한다. 이 역할 분담을 Windows Update 재부팅에 적용한다.
+
+Windows Update 뒤 재부팅이 필요한 원격 PC 를 일요일 오전 4시에 재부팅하고 확인하는 기능과 그 구현 기술은 아래 Table 3 이다.
+
+Table 3. Implementation technologies for a Windows Update reboot
+
+| Function              | Implementation                  |
+| :-------------------: | :-----------------------------: |
+| 재부팅 필요 여부 감지 | Windows Update API, PowerShell  |
+| 이벤트 전달           | Prefect Custom Event            |
+| 일요일 오전 4시 지정  | Cron `0 4 * * 0`                |
+| 실행 조건 확인        | Python, PowerShell              |
+| 원격 PC 제어          | Prefect Worker, SSH             |
+| 재부팅 명령           | `shutdown.exe /r /t 60`         |
+| 재부팅 후 확인        | Remote Health Check             |
+| 작업 자동 복구        | Windows Service, Task Scheduler |
+
+Table 3 의 기능을 Prefect 로 묶은 design 은 아래 Fig 1 이다.
 
 ```text
 Deployment "windows-reboot"    schedule: cron "0 4 * * 0"
@@ -94,9 +110,9 @@ Fig 1. AI Agent and Orchestrator design for a Windows Update reboot
 - AI Agent 는 step 2 에서 재부팅할지 건너뛸지만 정한다. 건너뛰면 flow run 은 step 3 부터 실행하지 않고 끝난다.
 - Orchestrator 인 Prefect 는 나머지 step 의 순서, 실행 시점, 실행 위치, 승인 대기, 재시도, 다음 Deployment 실행을 맡는다.
 
-Fig 1 의 각 step 이 쓰는 Prefect 기능을 Table 1 의 8 기능에 맞추면 아래 Table 3 이다.
+Fig 1 의 각 step 이 쓰는 Prefect 기능을 Table 1 의 8 기능에 맞추면 아래 Table 4 이다.
 
-Table 3. Prefect features used in the design
+Table 4. Prefect features used in the design
 
 | #     | Capability              | Design Step               | Prefect Feature                        |
 | :---: | :---------------------: | :-----------------------: | :------------------------------------: |
@@ -109,7 +125,40 @@ Table 3. Prefect features used in the design
 | 7     | Human-in-the-Loop       | 재부팅 승인               | `pause_flow_run(wait_for_input=...)`   |
 | 8     | Observability           | 실행 이력과 log           | Prefect UI 의 flow run 이력            |
 
-### 5.1 Code Example
+Fig 1 을 구현한 code 와 step 별 적용은 [Appendix C](#appendix-c-code-example) 에 있다.
+
+---
+
+## Appendix A. Terminology
+
+- **Deployment**: Flow 의 실행 환경과 실행 설정을 묶어 등록한 것.
+- **Flow**: 수행할 작업의 코드.
+- **Flow Run**: Deployment 가 한 번 실행되어 생긴 작업 instance.
+- **Human-in-the-Loop**: 실행 도중 사람의 승인이나 개입을 받는 기능.
+- **Orchestrator**: 여러 작업의 실행 순서, 조건, 실패 시 복구를 관리하는 system.
+- **Schedule**: Deployment 를 언제 실행할지 정한 규칙.
+- **work pool**: flow run 이 대기하는 queue 이자 실행 방식의 정의.
+- **worker**: work pool 을 polling 하다가 flow run 을 가져가 실행하는 process.
+
+## Appendix B. Prefect Term
+
+Prefect 는 반복 실행을 Flow, Deployment, Schedule, Flow Run 네 용어로 나눈다.<br>
+예를 들어 매일 오전 6시 실행에서 Flow 는 수행할 작업의 코드, Deployment 는 그 Flow 의 실행 환경과 실행 설정, Schedule 은 매일 오전 6시라는 실행 규칙이다. Flow Run 은 Schedule 이 정한 시각마다 Deployment 가 실행되어 생기는 작업 instance 이다.
+
+매일 오전 6시에 실행하려면 Deployment 하나를 등록하고, 그 Deployment 가 주 7 번 실행된다. 7 개의 작업을 따로 등록하지 않는다.
+
+Table 5. Objects for a daily 06:00 run
+
+| Term       | Meaning                      | Count | Storage                                |
+| :--------: | :--------------------------: | :---: | :------------------------------------: |
+| Flow       | 수행할 작업의 코드           | 1     | Git 저장소의 코드 file                 |
+| Deployment | 작업의 실행 환경과 실행 설정 | 1     | Prefect server DB                      |
+| Schedule   | 매일 오전 6시 실행 규칙      | 1     | Prefect server DB 의 Deployment record |
+| Flow Run   | 실제 실행되는 작업 instance  | 주 7  | Prefect server DB                      |
+
+Prefect server DB 는 Prefect server 가 기동할 때 환경 변수 `PREFECT_SERVER_DATABASE_CONNECTION_URL` 이 가리키는 DB 이다. 예를 들어 이 값을 `postgresql+asyncpg://<USER>:<PASSWORD>@<POSTGRESQL_IP>:5432/prefect` 로 두면, Deployment, Schedule, Flow Run 은 PostgreSQL 의 `prefect` DB 에 저장된다.
+
+## Appendix C. Code Example
 
 Fig 1 을 Prefect 3.9.8 로 구현한 code 는 아래이다.
 
@@ -213,9 +262,9 @@ if __name__ == '__main__':
                                                      "scheduled_task": "<TASK_NAME>"})])
 ```
 
-Fig 1 의 각 step 에 code 가 적용되는 방법은 아래 Table 4 이다.
+Fig 1 의 각 step 에 code 가 적용되는 방법은 아래 Table 6 이다.
 
-Table 4. Code applied to each step of Fig 1
+Table 6. Code applied to each step of Fig 1
 
 | Step               | Code                                       | How                                                                                                        |
 | :----------------: | :----------------------------------------: | :--------------------------------------------------------------------------------------------------------: |
@@ -231,50 +280,3 @@ Table 4. Code applied to each step of Fig 1
 - `if __name__ == '__main__':` 아래의 두 `deploy` 호출이 Deployment 두 개를 Prefect server 에 등록한다. `<OWNER>`, `<REPO>`, `<WORK_POOL>`, `<HOST>`, `<TASK_NAME>` 은 실제 값으로 바꾼다.
 - AI Agent 는 `reboot_agent_url` 이 가리키는 HTTP endpoint 이며, `{"host": ...}` 를 받아 `{"decision": "reboot"}` 또는 `{"decision": "skip"}` 을 돌려준다.
 
----
-
-## Appendix A. Terminology
-
-- **Deployment**: Flow 의 실행 환경과 실행 설정을 묶어 등록한 것.
-- **Flow**: 수행할 작업의 코드.
-- **Flow Run**: Deployment 가 한 번 실행되어 생긴 작업 instance.
-- **Human-in-the-Loop**: 실행 도중 사람의 승인이나 개입을 받는 기능.
-- **Orchestrator**: 여러 작업의 실행 순서, 조건, 실패 시 복구를 관리하는 system.
-- **Schedule**: Deployment 를 언제 실행할지 정한 규칙.
-- **work pool**: flow run 이 대기하는 queue 이자 실행 방식의 정의.
-- **worker**: work pool 을 polling 하다가 flow run 을 가져가 실행하는 process.
-
-## Appendix B. Prefect Term
-
-Prefect 는 반복 실행을 Flow, Deployment, Schedule, Flow Run 네 용어로 나눈다.<br>
-예를 들어 매일 오전 6시 실행에서 Flow 는 수행할 작업의 코드, Deployment 는 그 Flow 의 실행 환경과 실행 설정, Schedule 은 매일 오전 6시라는 실행 규칙이다. Flow Run 은 Schedule 이 정한 시각마다 Deployment 가 실행되어 생기는 작업 instance 이다.
-
-매일 오전 6시에 실행하려면 Deployment 하나를 등록하고, 그 Deployment 가 주 7 번 실행된다. 7 개의 작업을 따로 등록하지 않는다.
-
-Table 5. Objects for a daily 06:00 run
-
-| Term       | Meaning                      | Count | Storage                                |
-| :--------: | :--------------------------: | :---: | :------------------------------------: |
-| Flow       | 수행할 작업의 코드           | 1     | Git 저장소의 코드 file                 |
-| Deployment | 작업의 실행 환경과 실행 설정 | 1     | Prefect server DB                      |
-| Schedule   | 매일 오전 6시 실행 규칙      | 1     | Prefect server DB 의 Deployment record |
-| Flow Run   | 실제 실행되는 작업 instance  | 주 7  | Prefect server DB                      |
-
-Prefect server DB 는 Prefect server 가 기동할 때 환경 변수 `PREFECT_SERVER_DATABASE_CONNECTION_URL` 이 가리키는 DB 이다. 예를 들어 이 값을 `postgresql+asyncpg://<USER>:<PASSWORD>@<POSTGRESQL_IP>:5432/prefect` 로 두면, Deployment, Schedule, Flow Run 은 PostgreSQL 의 `prefect` DB 에 저장된다.
-
-## Appendix C. Windows Update Reboot
-
-Windows Update 뒤 재부팅이 필요한 원격 PC 를 일요일 오전 4시에 재부팅하고 확인하는 기능과 그 구현 기술은 아래이다.
-
-Table 6. Implementation technologies for a Windows Update reboot
-
-| Function              | Implementation                  |
-| :-------------------: | :-----------------------------: |
-| 재부팅 필요 여부 감지 | Windows Update API, PowerShell  |
-| 이벤트 전달           | Prefect Custom Event            |
-| 일요일 오전 4시 지정  | Cron `0 4 * * 0`                |
-| 실행 조건 확인        | Python, PowerShell              |
-| 원격 PC 제어          | Prefect Worker, SSH             |
-| 재부팅 명령           | `shutdown.exe /r /t 60`         |
-| 재부팅 후 확인        | Remote Health Check             |
-| 작업 자동 복구        | Windows Service, Task Scheduler |
