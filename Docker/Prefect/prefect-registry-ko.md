@@ -1,5 +1,5 @@
 # Prefect Docker Registry
-Rev. 6 | Created: 2026-10-08 | Updated: 2026-10-10 09:52 CDT
+Rev. 7 | Created: 2026-10-08 | Updated: 2026-12-13 05:16 CST
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -180,6 +180,40 @@ my_flow.deploy(
 - `image` 에는 `localhost:<PORT>/...` 를 적지 않는다. Worker machine 의 daemon 이 그 이름을 자기 machine 의 registry 로 읽는다.
 - `build=False` 와 `push=False` 가 없으면 `deploy()` 가 이 machine 에서 image 를 build 해 push 하려 한다 [[2](#ref-2)].
 - 등록 뒤 `prefect deployment inspect "<FLOW>/<DEPLOYMENT>"` 의 `job_variables` 에 `image` 와 `image_pull_policy` 가 보인다.
+
+#### Changing a Registered Image
+
+이미 등록된 deployment 와 pool 의 image 는 server API 로 바꾼다. Deployment 의 `job_variables` 가 pool 의 기본값을 덮으므로 ([4.3](#43-where-image-and-policy-are-set)), deployment 에 `image` 가 적혀 있으면 pool 과 deployment 를 모두 바꾼다. 아래 명령은 `curl` 과 `jq` 로 한 pool 과 한 deployment 를 바꾼다. `<PREFECT_IP>` 는 Prefect server 를 띄운 machine 의 IP 이다.
+
+```bash
+API=http://<PREFECT_IP>:4200/api
+IMAGE=<REGISTRY_IP>:<PORT>/<NAME>:<TAG>
+
+# 1. Back up the current pool and deployment
+curl -sf "$API/work_pools/<POOL>" > pool-before.json
+curl -sf "$API/deployments/name/<FLOW>/<DEPLOYMENT>" > deployment-before.json
+
+# 2. Change the two defaults of the pool, and send the whole template back
+jq --arg image "$IMAGE" '{base_job_template: (.base_job_template
+    | .variables.properties.image.default = $image
+    | .variables.properties.image_pull_policy.default = "Always")}' pool-before.json |
+  curl -sf -X PATCH -H 'Content-Type: application/json' -d @- "$API/work_pools/<POOL>"
+
+# 3. Merge the two values into the job_variables of the deployment
+jq --arg image "$IMAGE" '{job_variables: ((.job_variables // {})
+    + {image: $image, image_pull_policy: "Always"})}' deployment-before.json |
+  curl -sf -X PATCH -H 'Content-Type: application/json' -d @- \
+    "$API/deployments/$(jq -r .id deployment-before.json)"
+
+# 4. Read both back
+curl -sf "$API/work_pools/<POOL>" |
+  jq '.concurrency_limit, (.base_job_template.variables.properties | .image.default, .image_pull_policy.default)'
+curl -sf "$API/deployments/name/<FLOW>/<DEPLOYMENT>" | jq .job_variables
+```
+
+- `PATCH` 는 보낸 항목을 통째로 바꾼다. `base_job_template` 이나 `job_variables` 의 일부만 보내면 보내지 않은 값이 지워지므로, 읽은 값에 합쳐서 보낸다.
+- 4 번의 `concurrency_limit` 은 `pool-before.json` 의 값과 같아야 한다.
+- Worker 는 다시 띄우지 않는다. 바꾼 값은 다음 run 부터 쓰인다.
 
 ### 5.4 Worker Machine
 

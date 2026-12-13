@@ -1,5 +1,5 @@
 # MLOps Prefect Stack
-Rev. 635 | Created: 2026-06-13 | Updated: 2026-12-12 04:17 CST
+Rev. 636 | Created: 2026-06-13 | Updated: 2026-12-12 21:01 CST
 
 <img src="assets/prefect-wordmark.png" alt="Prefect" height="100">
 
@@ -25,7 +25,7 @@ Rev. 635 | Created: 2026-06-13 | Updated: 2026-12-12 04:17 CST
 - [Appendix B. backing_ports.sh](#appendix-b-backing_portssh)
 - [Appendix C. credentials.py](#appendix-c-credentialspy)
 - [Appendix D. Worker Machine Setup](#appendix-d-worker-machine-setup)
-  - [D.1 Registry Machine](#d1-registry-machine)
+  - [D.1 Build Machine](#d1-build-machine)
   - [D.2 Worker Machine](#d2-worker-machine)
   - [D.3 Push Script Options](#d3-push-script-options)
 
@@ -365,10 +365,10 @@ Table 3. Backing services and their endpoints
 
 Worker image 와 flow image 는 같은 docker registry 에서 받습니다. 두 image 를 올리는 방법은 [prefect-worker-ko.md §3](PrefectWorker/prefect-worker-ko.md#3-image) 와 [prefect-flow-ko.md §3](PrefectFlow/prefect-flow-ko.md#3-image) 에 있고, registry 와 pull policy 의 원리는 [prefect-registry-ko.md](prefect-registry-ko.md) 를 따릅니다.
 
-- Registry 는 `registry:2` container 로 host port `12357` 에 있습니다. 5000 은 같은 machine 의 MLflow 가 쓰므로 12357 을 골랐습니다.
+- Registry 는 `registry:2` container 로 host port `12357` 에 있습니다. 5000 은 MLflow 가 쓰는 port 이므로 12357 을 골랐습니다.
 - Worker image 는 `<IMAGE_REGISTRY>/prefect-worker:latest`, flow image 는 `<IMAGE_REGISTRY>/pipeline-flow:latest` 입니다. `IMAGE_REGISTRY` 는 `docker-compose.env_example` 에 `<host>:<port>` 로 적습니다.
 - Worker machine 의 docker daemon 은 `insecure-registries` 에 `<REGISTRY_IP>:12357` 을 가져야 HTTP registry 에서 pull 할 수 있습니다.
-- 같은 registry 를 다른 stack 도 씁니다. 그 stack 의 build script 는 `localhost:12357/yrocket-finance:latest` 를 push 하고, serve container 는 `POOL_IMAGE=<REGISTRY_IP>:12357/yrocket-finance:latest` 로 pool deployment 를 `image_pull_policy="Always"` 로 등록합니다.
+- 같은 registry 를 다른 stack 도 씁니다. 그 stack 의 build script 는 `<REGISTRY_IP>:12357/yrocket-finance:latest` 를 push 하고, serve container 는 같은 이름을 `POOL_IMAGE` 로 받아 pool deployment 를 `image_pull_policy="Always"` 로 등록합니다.
 - Registry 에는 아직 `prefect-worker` 와 `pipeline-flow` repository 가 없고, 도는 worker 는 그 전에 local 에서 build 한 `prefect-worker:latest` 로 떠 있습니다.
 
 ## 7. Credentials
@@ -699,16 +699,16 @@ if __name__ == "__main__":
 
 이미 돌고 있는 stack 에 worker machine 을 하나 더하는 절차입니다. arm64 Mac 도 같은 절차를 따릅니다. Flow image 는 worker 가 run 마다 registry 에서 받으므로 worker machine 에 따로 설치하지 않습니다.
 
-### D.1 Registry Machine
+### D.1 Build Machine
 
-Worker machine 을 띄우기 전에, registry 를 띄운 machine 에서 한 번 합니다.
+Worker machine 을 띄우기 전에, image 를 build 하는 machine 에서 한 번 합니다. 이 machine 은 registry 를 띄운 machine 과 달라도 되며, `docker-compose.env_example` 의 `IMAGE_REGISTRY` 와 [D.2](#d2-worker-machine) 의 1 번 설정을 가져야 합니다.
 
 1. Docker Desktop 의 Settings > General 에서 "Use containerd for pulling and storing images" 를 켭니다. Multi-arch build 는 containerd image store 나 docker-container buildx builder 가 있어야 됩니다.
 2. Worker image 와 flow image 를 amd64 · arm64 두 판으로 push 합니다. 옵션은 [D.3](#d3-push-script-options) 에 있습니다.
 
    ```bash
-   cd Docker/Prefect/PrefectWorker && ./push_worker_image.sh --registry localhost:12357
-   cd ../PrefectFlow && ./push_flow_image.sh --registry localhost:12357
+   cd Docker/Prefect/PrefectWorker && ./push_worker_image.sh
+   cd ../PrefectFlow && ./push_flow_image.sh
    ```
 
 3. Flow image 를 push 한 뒤, server 에서 `PrefectServer/register_pool.sh` 를 pool 마다 다시 돌립니다 ([§4.2](#42-setup-files)). Pool template 의 image 기본값이 `<IMAGE_REGISTRY>/pipeline-flow:latest` 로 바뀝니다.
@@ -761,4 +761,4 @@ Table 4. Push script options
 | `--tag`      | `latest`                                                        | script 의 `TAG=`                                    |
 
 - `IMAGE_REGISTRY` 가 비었거나 `<REGISTRY_IP>` 같은 placeholder 이면 script 가 멈춥니다.
-- Registry machine 에서 옵션 없이 돌리면 `localhost:12357` 대신 `IMAGE_REGISTRY` 의 `<REGISTRY_IP>:12357` 로 push 합니다. Docker daemon 은 `localhost` 만 HTTP registry 로 허용하므로, 그 machine 의 daemon 도 `insecure-registries` 에 자기 주소를 가져야 합니다.
+- Registry machine 에서 옵션 없이 돌리면 `localhost:12357` 대신 `IMAGE_REGISTRY` 의 `<REGISTRY_IP>:12357` 로 push 합니다. 그 machine 의 daemon 도 `insecure-registries` 에 자기 주소를 가져야 합니다.
