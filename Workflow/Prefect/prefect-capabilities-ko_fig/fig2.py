@@ -1,7 +1,7 @@
 # Workflow/Prefect/prefect-capabilities-ko_fig/fig2.py
 """Draw Fig 2 (Prefect core object relationships) as SVG or PNG, whichever file is smaller."""
 __author__ = 'yRocket'
-__version__ = "0.0.1+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
+__version__ = "0.0.2+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
 
 import pathlib
 from typing import Final
@@ -54,6 +54,8 @@ BOXES: Final[dict[str, tuple[int, int, int, int, str, str]]] = {
     "Result": (88, 1041, 490, 1125, GREEN, "Output Layer"),
     "State": (635, 1041, 1056, 1125, GREEN, "Output Layer"),
 }
+JUNCTION: Final[tuple[int, int]] = (567, 930)  # Flow Run and Task Run outputs meet here before the Output Layer
+JUNCTION_RADIUS: Final[float] = 7.0
 # (polyline points, arrowhead at the end, label, label position)
 EDGES: Final[list[tuple[list[tuple[int, int]], bool, str, tuple[int, int]]]] = [
     ([(289, 198), (289, 248)], True, "calls", (307, 214)),
@@ -63,10 +65,10 @@ EDGES: Final[list[tuple[list[tuple[int, int]], bool, str, tuple[int, int]]]] = [
     ([(490, 530), (635, 530)], True, "polls", (505, 502)),
     ([(289, 573), (289, 788)], True, "submits", (307, 679)),
     ([(490, 833), (635, 833)], True, "calls", (538, 806)),
-    ([(289, 880), (289, 1041)], True, "", (0, 0)),
-    ([(845, 880), (845, 1041)], True, "", (0, 0)),
-    ([(289, 930), (845, 930)], False, "", (0, 0)),
-    ([(289, 948), (845, 948)], False, "", (0, 0)),
+    ([(289, 880), (289, JUNCTION[1]), JUNCTION], False, "", (0, 0)),
+    ([(845, 880), (845, JUNCTION[1]), JUNCTION], False, "", (0, 0)),
+    ([JUNCTION, (289, 1041)], True, "", (0, 0)),
+    ([JUNCTION, (845, 1041)], True, "", (0, 0)),
 ]
 
 
@@ -111,6 +113,7 @@ def draw() -> pathlib.Path:
                                     "linewidth": 2.0, "shrinkA": 0, "shrinkB": 0})
         if label:
             ax.text(lx, _y(ly), label, fontsize=FONT_SIZES["edge"], va="center")
+    ax.add_patch(plt.Circle((JUNCTION[0], _y(JUNCTION[1])), JUNCTION_RADIUS, color=GRAY, zorder=3))
     paths = {suffix: OUT_STEM.with_suffix(suffix) for suffix in (".svg", ".png")}
     for path in paths.values():
         fig.savefig(path, facecolor="white", dpi=DPI * 3 if path.suffix == ".png" else DPI)
