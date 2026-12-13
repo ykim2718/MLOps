@@ -1,7 +1,7 @@
 # Workflow/Prefect/prefect-capabilities-ko_fig/fig2.py
 """Draw Fig 2 (Prefect core object relationships) as SVG or PNG, whichever file is smaller."""
 __author__ = 'yRocket'
-__version__ = "0.0.0+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
+__version__ = "0.0.1+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
 
 import pathlib
 from typing import Final
@@ -22,6 +22,7 @@ FONT_SIZES: Final[dict] = {"box": 16.0, "layer": 14.5, "edge": 13.0}  # points
 GRAY: Final[str] = TABLEAU_COLORS["tab:gray"]
 GREEN: Final[str] = TABLEAU_COLORS["tab:green"]
 LAYER_FILL: Final[tuple] = (*matplotlib.colors.to_rgb(GRAY), 0.06)
+BLOCK_TINT: Final[float] = 0.18  # share of the layer color mixed into white for a block background
 OUT_STEM: Final[pathlib.Path] = pathlib.Path(__file__).with_name("fig2")
 
 # name: (left, top, right, bottom)
@@ -32,18 +33,26 @@ LAYERS: Final[dict[str, tuple[int, int, int, int]]] = {
     "Execution Layer": (40, 713, 1093, 916),
     "Output Layer": (40, 967, 1093, 1152),
 }
-# name: (left, top, right, bottom, edge color)
-BOXES: Final[dict[str, tuple[int, int, int, int, str]]] = {
-    "Flow": (88, 112, 490, 198, GRAY),
-    "Task": (88, 248, 490, 334, GRAY),
-    "Schedule / Automation": (635, 112, 1056, 198, GRAY),
-    "Deployment": (635, 248, 1056, 334, GRAY),
-    "Worker": (88, 486, 490, 573, GRAY),
-    "Work Pool / Queue": (635, 486, 1056, 573, GRAY),
-    "Flow Run": (88, 788, 490, 880, GREEN),
-    "Task Run": (635, 788, 1056, 880, GREEN),
-    "Result": (88, 1041, 490, 1125, GREEN),
-    "State": (635, 1041, 1056, 1125, GREEN),
+# layer name: color whose tint fills the blocks of that layer
+LAYER_COLORS: Final[dict[str, str]] = {
+    "Definition Layer": TABLEAU_COLORS["tab:blue"],
+    "Trigger Layer": TABLEAU_COLORS["tab:orange"],
+    "Infrastructure Layer": TABLEAU_COLORS["tab:purple"],
+    "Execution Layer": TABLEAU_COLORS["tab:green"],
+    "Output Layer": TABLEAU_COLORS["tab:olive"],
+}
+# name: (left, top, right, bottom, edge color, layer name)
+BOXES: Final[dict[str, tuple[int, int, int, int, str, str]]] = {
+    "Flow": (88, 112, 490, 198, GRAY, "Definition Layer"),
+    "Task": (88, 248, 490, 334, GRAY, "Definition Layer"),
+    "Schedule / Automation": (635, 112, 1056, 198, GRAY, "Trigger Layer"),
+    "Deployment": (635, 248, 1056, 334, GRAY, "Trigger Layer"),
+    "Worker": (88, 486, 490, 573, GRAY, "Infrastructure Layer"),
+    "Work Pool / Queue": (635, 486, 1056, 573, GRAY, "Infrastructure Layer"),
+    "Flow Run": (88, 788, 490, 880, GREEN, "Execution Layer"),
+    "Task Run": (635, 788, 1056, 880, GREEN, "Execution Layer"),
+    "Result": (88, 1041, 490, 1125, GREEN, "Output Layer"),
+    "State": (635, 1041, 1056, 1125, GREEN, "Output Layer"),
 }
 # (polyline points, arrowhead at the end, label, label position)
 EDGES: Final[list[tuple[list[tuple[int, int]], bool, str, tuple[int, int]]]] = [
@@ -66,6 +75,11 @@ def _y(top_down: float) -> float:
     return CANVAS[1] - top_down
 
 
+def _tint(color: str) -> tuple[float, float, float]:
+    """Mix a color with white so that BLOCK_TINT of it remains; the result is opaque."""
+    return tuple(1 - BLOCK_TINT * (1 - c) for c in matplotlib.colors.to_rgb(color))
+
+
 def draw() -> pathlib.Path:
     """Draw the figure, save the smaller of SVG and PNG, delete the other, and return the saved path."""
     fig = plt.figure(figsize=(CANVAS[0] / DPI, CANVAS[1] / DPI), dpi=DPI, facecolor="white")
@@ -78,10 +92,12 @@ def draw() -> pathlib.Path:
                                     boxstyle="round,pad=0,rounding_size=16",
                                     facecolor=LAYER_FILL, edgecolor=GRAY, linewidth=1.2))
         ax.text(left + 26, _y(top + 33), name, fontsize=FONT_SIZES["layer"], color=GRAY, va="center")
-    for name, (left, top, right, bottom, color) in BOXES.items():
+    if set(LAYER_COLORS) != set(LAYERS):
+        raise ValueError(f"LAYER_COLORS keys {sorted(LAYER_COLORS)} differ from LAYERS keys {sorted(LAYERS)}")
+    for name, (left, top, right, bottom, color, layer) in BOXES.items():
         ax.add_patch(FancyBboxPatch((left, _y(bottom)), right - left, bottom - top,
                                     boxstyle="round,pad=0,rounding_size=12",
-                                    facecolor="white", edgecolor=color, linewidth=2.0))
+                                    facecolor=_tint(LAYER_COLORS[layer]), edgecolor=color, linewidth=2.0))
         ax.text((left + right) / 2, _y((top + bottom) / 2), name, fontsize=FONT_SIZES["box"], fontweight="bold",
                 ha="center", va="center")
     for points, arrow, label, (lx, ly) in EDGES:
