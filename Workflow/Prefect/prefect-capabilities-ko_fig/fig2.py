@@ -1,7 +1,7 @@
 # Workflow/Prefect/prefect-capabilities-ko_fig/fig2.py
 """Draw Fig 2 (Prefect core object relationships) as SVG or PNG, whichever file is smaller."""
 __author__ = 'yRocket'
-__version__ = "0.0.2+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
+__version__ = "0.0.3+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
 
 import pathlib
 from typing import Final
@@ -55,7 +55,7 @@ BOXES: Final[dict[str, tuple[int, int, int, int, str, str]]] = {
     "State": (635, 1041, 1056, 1125, GREEN, "Output Layer"),
 }
 JUNCTION: Final[tuple[int, int]] = (567, 930)  # Flow Run and Task Run outputs meet here before the Output Layer
-JUNCTION_RADIUS: Final[float] = 7.0
+SPLIT_Y: Final[int] = 995  # the joined line turns toward Result and State at this height
 # (polyline points, arrowhead at the end, label, label position)
 EDGES: Final[list[tuple[list[tuple[int, int]], bool, str, tuple[int, int]]]] = [
     ([(289, 198), (289, 248)], True, "calls", (307, 214)),
@@ -67,8 +67,8 @@ EDGES: Final[list[tuple[list[tuple[int, int]], bool, str, tuple[int, int]]]] = [
     ([(490, 833), (635, 833)], True, "calls", (538, 806)),
     ([(289, 880), (289, JUNCTION[1]), JUNCTION], False, "", (0, 0)),
     ([(845, 880), (845, JUNCTION[1]), JUNCTION], False, "", (0, 0)),
-    ([JUNCTION, (289, 1041)], True, "", (0, 0)),
-    ([JUNCTION, (845, 1041)], True, "", (0, 0)),
+    ([JUNCTION, (JUNCTION[0], SPLIT_Y), (289, SPLIT_Y), (289, 1041)], True, "", (0, 0)),
+    ([JUNCTION, (JUNCTION[0], SPLIT_Y), (845, SPLIT_Y), (845, 1041)], True, "", (0, 0)),
 ]
 
 
@@ -113,7 +113,6 @@ def draw() -> pathlib.Path:
                                     "linewidth": 2.0, "shrinkA": 0, "shrinkB": 0})
         if label:
             ax.text(lx, _y(ly), label, fontsize=FONT_SIZES["edge"], va="center")
-    ax.add_patch(plt.Circle((JUNCTION[0], _y(JUNCTION[1])), JUNCTION_RADIUS, color=GRAY, zorder=3))
     paths = {suffix: OUT_STEM.with_suffix(suffix) for suffix in (".svg", ".png")}
     for path in paths.values():
         fig.savefig(path, facecolor="white", dpi=DPI * 3 if path.suffix == ".png" else DPI)
