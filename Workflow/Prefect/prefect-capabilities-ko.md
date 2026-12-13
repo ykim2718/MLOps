@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 8 | Created: 2026-12-13 | Updated: 2026-12-13 14:18 UTC
+Version 9 | Created: 2026-12-13 | Updated: 2026-12-13 14:21 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -193,18 +193,7 @@ Table 6. Prefect core objects
 
 Table 6 의 객체 사이의 관계는 아래 Fig 2 이다.
 
-```text
-                       Schedule      Automation
-                           |             |
-                           v             v
-Flow ------1:N------> Deployment ------1:N------> Flow Run ------1:N*-----> Task Run ---> Result, State
-  |                                                  |
-  +------1:N*-----> Task                             | routing
-                                                     v
-                                        Work Pool / Work Queue <---polling--- Worker
-
-* Typical task structure inside a flow. A flow run without a deployment and a task run outside a flow are also possible.
-```
+<img src="prefect-capabilities-ko_fig/fig2.svg" width="860" style="max-width: 100%;" alt="Fig 2">
 
 Fig 2. Prefect core object relationships
 
