@@ -1,11 +1,12 @@
 # Prefect Capabilities
-Version 5 | Created: 2026-12-13 | Updated: 2026-12-13 12:48 UTC
+Version 6 | Created: 2026-12-13 | Updated: 2026-12-13 13:11 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
 - [3. Capability Taxonomy](#3-capability-taxonomy)
 - [4. Application](#4-application)
 - [5. Implementation](#5-implementation)
+    - [5.1 Code Example](#51-code-example)
 - [Appendix A. Terminology](#appendix-a-terminology)
 - [Appendix B. Prefect Term](#appendix-b-prefect-term)
 - [Appendix C. Windows Update Reboot](#appendix-c-windows-update-reboot)
@@ -108,6 +109,128 @@ Table 3. Prefect features used in the design
 | 7     | Human-in-the-Loop       | 재부팅 승인               | `pause_flow_run(wait_for_input=...)`   |
 | 8     | Observability           | 실행 이력과 log           | Prefect UI 의 flow run 이력            |
 
+### 5.1 Code Example
+
+Fig 1 을 Prefect 3.9.8 로 구현한 code 는 아래이다.
+
+```python
+__author__ = 'yRocket'
+__version__ = "0.0.0+20261213"  # Semantic Versioning: Major.Minor.Patch+YYYYMMDD
+
+import subprocess
+from datetime import datetime, timezone
+from typing import Final, Literal, TypeAlias, get_args
+
+import httpx
+from prefect import flow, task, pause_flow_run, get_run_logger
+from prefect.events import emit_event, DeploymentEventTrigger
+from prefect.variables import Variable
+
+__all__ = ["windows_reboot", "post_reboot"]
+
+Decision: TypeAlias = Literal["reboot", "skip"]
+DECISIONS: Final[tuple[Decision, ...]] = get_args(Decision)
+REBOOT_FLAG: Final[str] = r"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired"
+AGENT_URL_VARIABLE: Final[str] = "reboot_agent_url"  # Prefect Variable that holds the AI Agent endpoint
+REBOOT_EVENT: Final[str] = "reboot.completed"
+APPROVAL_TIMEOUT_SECONDS: Final[int] = 3600
+
+
+def run_ssh(host: str, command: str) -> str:
+    """Run a command on a Windows host over SSH and return its stdout; raise on a non-zero exit."""
+    done = subprocess.run(["ssh", host, command], capture_output=True, text=True, check=True)
+    return done.stdout.strip()
+
+
+@task
+def detect_reboot_need(host: str) -> bool:  # step 1
+    out = run_ssh(host=host, command=f"powershell -Command \"Test-Path '{REBOOT_FLAG}'\"")
+    if out not in ("True", "False"):
+        raise ValueError(f"unexpected Test-Path output from {host}: {out!r}")
+    return out == "True"
+
+
+@task(retries=2, retry_delay_seconds=30)
+def ask_agent(host: str) -> Decision:  # step 2
+    url = Variable.get(AGENT_URL_VARIABLE)
+    if not url:
+        raise ValueError(f"Prefect Variable {AGENT_URL_VARIABLE!r} is not set")
+    response = httpx.post(url, json={"host": host}, timeout=60)
+    response.raise_for_status()
+    decision = response.json().get("decision")
+    if decision not in DECISIONS:
+        raise ValueError(f"AI Agent returned {decision!r}; expected one of {DECISIONS}")
+    return decision
+
+
+@task
+def reboot(host: str) -> datetime:  # step 4
+    requested_at = datetime.now(timezone.utc)
+    run_ssh(host=host, command="shutdown.exe /r /t 60")
+    return requested_at
+
+
+@task(retries=10, retry_delay_seconds=60)
+def health_check(host: str, requested_at: datetime) -> None:  # step 5
+    boot = run_ssh(host=host, command="powershell -Command \"(Get-CimInstance Win32_OperatingSystem)"
+                                      ".LastBootUpTime.ToUniversalTime().ToString('o')\"")
+    if datetime.fromisoformat(boot) <= requested_at:
+        raise RuntimeError(f"{host} has not rebooted yet; last boot {boot}")
+
+
+@flow
+def windows_reboot(host: str) -> None:
+    logger = get_run_logger()
+    if not detect_reboot_need(host=host):
+        logger.info(f"{host}: no reboot required")
+        return
+    if ask_agent(host=host) == "skip":
+        logger.info(f"{host}: AI Agent chose skip")
+        return
+    approved = pause_flow_run(wait_for_input=bool, timeout=APPROVAL_TIMEOUT_SECONDS)  # step 3
+    if not approved:
+        logger.warning(f"{host}: reboot rejected by the operator")
+        return
+    requested_at = reboot(host=host)
+    health_check(host=host, requested_at=requested_at)
+    emit_event(event=REBOOT_EVENT, resource={"prefect.resource.id": f"windows.host.{host}"},
+               payload={"host": host})  # step 6
+
+
+@flow
+def post_reboot(host: str, scheduled_task: str) -> None:  # post-reboot step 1
+    run_ssh(host=host, command=f"schtasks /Run /TN \"{scheduled_task}\"")
+
+
+if __name__ == '__main__':
+    SOURCE = "https://github.com/<OWNER>/<REPO>.git"
+    flow.from_source(source=SOURCE, entrypoint="windows_reboot.py:windows_reboot").deploy(
+        name="windows-reboot", work_pool_name="<WORK_POOL>", cron="0 4 * * 0", parameters={"host": "<HOST>"})
+    flow.from_source(source=SOURCE, entrypoint="windows_reboot.py:post_reboot").deploy(
+        name="post-reboot", work_pool_name="<WORK_POOL>",
+        triggers=[DeploymentEventTrigger(expect={REBOOT_EVENT}, match={"prefect.resource.id": "windows.host.*"},
+                                         parameters={"host": "{{ event.payload.host }}",
+                                                     "scheduled_task": "<TASK_NAME>"})])
+```
+
+Fig 1 의 각 step 에 code 가 적용되는 방법은 아래 Table 4 이다.
+
+Table 4. Code applied to each step of Fig 1
+
+| Step               | Code                                       | How                                                                                                        |
+| :----------------: | :----------------------------------------: | :--------------------------------------------------------------------------------------------------------: |
+| schedule           | `deploy(cron="0 4 * * 0")`                 | Deployment "windows-reboot" 를 일요일 오전 4시에 실행                                                      |
+| step 1             | `detect_reboot_need`                       | SSH 로 PowerShell `Test-Path` 를 실행해 `RebootRequired` registry key 가 있는지 확인                       |
+| step 2             | `ask_agent`                                | Prefect Variable `reboot_agent_url` 의 AI Agent endpoint 에 host 를 보내 `reboot` 또는 `skip` 을 받음      |
+| step 3             | `pause_flow_run(wait_for_input=bool)`      | flow run 을 멈추고 운영자가 Prefect UI 에서 넣은 승인 값을 받음, 3600 초 안에 답이 없으면 flow run 실패    |
+| step 4             | `reboot`                                   | SSH 로 `shutdown.exe /r /t 60` 을 실행하고 요청 시각을 돌려줌                                              |
+| step 5             | `health_check`                             | `LastBootUpTime` 이 요청 시각보다 늦어질 때까지 60 초 간격으로 최대 10 번 재시도                           |
+| step 6             | `emit_event`                               | `reboot.completed` event 에 host 를 payload 로 담아 보냄                                                   |
+| post-reboot step 1 | `post_reboot`,<br>`DeploymentEventTrigger` | event 의 `payload.host` 로 Deployment "post-reboot" 를 실행하고 `schtasks /Run` 으로 예약 작업을 다시 시작 |
+
+- `if __name__ == '__main__':` 아래의 두 `deploy` 호출이 Deployment 두 개를 Prefect server 에 등록한다. `<OWNER>`, `<REPO>`, `<WORK_POOL>`, `<HOST>`, `<TASK_NAME>` 은 실제 값으로 바꾼다.
+- AI Agent 는 `reboot_agent_url` 이 가리키는 HTTP endpoint 이며, `{"host": ...}` 를 받아 `{"decision": "reboot"}` 또는 `{"decision": "skip"}` 을 돌려준다.
+
 ---
 
 ## Appendix A. Terminology
@@ -128,7 +251,7 @@ Prefect 는 반복 실행을 Flow, Deployment, Schedule, Flow Run 네 용어로 
 
 매일 오전 6시에 실행하려면 Deployment 하나를 등록하고, 그 Deployment 가 주 7 번 실행된다. 7 개의 작업을 따로 등록하지 않는다.
 
-Table 4. Objects for a daily 06:00 run
+Table 5. Objects for a daily 06:00 run
 
 | Term       | Meaning                      | Count | Storage                                |
 | :--------: | :--------------------------: | :---: | :------------------------------------: |
@@ -143,7 +266,7 @@ Prefect server DB 는 Prefect server 가 기동할 때 환경 변수 `PREFECT_SE
 
 Windows Update 뒤 재부팅이 필요한 원격 PC 를 일요일 오전 4시에 재부팅하고 확인하는 기능과 그 구현 기술은 아래이다.
 
-Table 5. Implementation technologies for a Windows Update reboot
+Table 6. Implementation technologies for a Windows Update reboot
 
 | Function              | Implementation                  |
 | :-------------------: | :-----------------------------: |
