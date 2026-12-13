@@ -1,5 +1,5 @@
 # Prefect Capabilities
-Version 9 | Created: 2026-12-13 | Updated: 2026-12-13 14:21 UTC
+Version 10 | Created: 2026-12-13 | Updated: 2026-12-13 14:29 UTC
 
 - [1. Purpose](#1-purpose)
 - [2. Summary](#2-summary)
@@ -193,7 +193,7 @@ Table 6. Prefect core objects
 
 Table 6 의 객체 사이의 관계는 아래 Fig 2 이다.
 
-<img src="prefect-capabilities-ko_fig/fig2.svg" width="860" style="max-width: 100%;" alt="Fig 2">
+<img src="prefect-capabilities-ko_fig/fig2.svg" width="795" style="max-width: 100%;" alt="Fig 2">
 
 Fig 2. Prefect core object relationships
 
