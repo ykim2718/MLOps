@@ -1,10 +1,11 @@
 # SSH Key Login from Windows 11 to Linux
-Version 1 | Created: 2026-12-10 | Updated: 2026-12-10 12:26 UTC
+Version 2 | Created: 2026-12-10 | Updated: 2026-12-13 14:48 UTC
 
 ## 1. Purpose
 
-**Problem Statement**:<br>
-Windows 11 local PC 에서 원격 Linux server 로 ssh 접속할 때마다 원격 비밀번호를 입력해야 한다.
+**Problem Statement**:
+
+- Windows 11 local PC 에서 원격 Linux server 로 ssh 접속할 때마다 원격 비밀번호를 입력해야 한다.
 
 **Goal**:<br>
 Local PC 에서 `ssh myserver` 한 줄로 비밀번호 없이 원격 Linux server 에 접속한다.
